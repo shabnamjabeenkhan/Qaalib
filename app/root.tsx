@@ -15,6 +15,7 @@ import "./app.css";
 import { Analytics } from "@vercel/analytics/react";
 import { config, initializeConfig, isFeatureEnabled, isServiceEnabled } from "../config";
 import { Toaster } from "sonner";
+import { UserSync } from "~/components/dashboard/user-sync";
 
 // Defer configuration initialization
 let configInitialized = false;
@@ -130,6 +131,8 @@ export default function App({ loaderData }: Route.ComponentProps) {
       signInFallbackRedirectUrl="/"
     >
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
+        {/* Ensure user is upserted on any page after sign-in (including home) */}
+        <UserSync />
         <Outlet />
       </ConvexProviderWithClerk>
     </ClerkProvider>

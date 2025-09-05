@@ -10,7 +10,7 @@ export default defineConfig({
     tsconfigPaths(),
   ],
   server: {
-    allowedHosts: ["146cecc0009a.ngrok.app"],
+    allowedHosts: ["840f80c78bbe.ngrok.app"],
   },
   build: {
     rollupOptions: {

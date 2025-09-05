@@ -96,26 +96,26 @@ const getEnvVar = (key: string): string | undefined => {
 
 export const config: AppConfig = {
   features: {
-    auth: false,        // Enable/disable Clerk authentication
-    payments: false,    // Enable/disable Polar.sh payments
-    convex: false,      // Enable/disable Convex backend
+    auth: true,        // Enable/disable Clerk authentication
+    payments: true,    // Enable/disable Polar.sh payments
+    convex: true,      // Enable/disable Convex backend
     email: false,      // Enable/disable Resend email
     monitoring: false,  // Enable/disable error reporting and monitoring
   },
   services: {
     clerk: {
-      enabled: false,
+      enabled: true,
       publishableKey: getEnvVar('VITE_CLERK_PUBLISHABLE_KEY'),
       secretKey: getEnvVar('CLERK_SECRET_KEY'),
     },
     polar: {
-      enabled: false,
+      enabled: true,
       accessToken: getEnvVar('POLAR_ACCESS_TOKEN'),
       organizationId: getEnvVar('POLAR_ORGANIZATION_ID'),
       webhookSecret: getEnvVar('POLAR_WEBHOOK_SECRET'),
     },
     convex: {
-      enabled: false,
+      enabled: true,
       deployment: getEnvVar('CONVEX_DEPLOYMENT'),
       url: getEnvVar('VITE_CONVEX_URL'),
     },
@@ -142,10 +142,10 @@ export const config: AppConfig = {
     },
   },
   ui: {
-    showPricing: false,    // Show pricing page and components
+    showPricing: true,    // Show pricing page and components
     showDashboard: true,  // Show dashboard routes
     showChat: true,       // Show AI chat functionality
-    showAuth: false,       // Show sign-in/sign-up routes
+    showAuth: true,       // Show sign-in/sign-up routes
   },
 };
 
