@@ -12,6 +12,7 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
 
@@ -40,7 +41,7 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <Link to="/" prefetch="viewport">
+            <Link to="/" prefetch="viewport" className="block pl-3 pr-2">
               <span className="text-sm font-semibold tracking-wide">Qaalib</span>
             </Link>
           </SidebarMenuItem>
@@ -50,19 +51,23 @@ export function AppSidebar({
         {!isAdmin && (
           <SidebarMenu className="mt-2">
             <SidebarMenuItem>
-              <Link to="/dashboard" prefetch="viewport">
-                <span className="inline-flex items-center gap-2 text-sm"><IconDashboard size={14} /> Dashboard</span>
-              </Link>
+              <SidebarMenuButton asChild className="text-sm">
+                <Link to="/dashboard" prefetch="viewport">
+                  <span className="inline-flex items-center gap-2"><IconDashboard size={14} /> Dashboard</span>
+                </Link>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         )}
-        <div className="px-2 py-3 text-xs font-semibold uppercase text-muted-foreground">Modules</div>
+        <div className="pl-3 pr-2 py-3 text-xs font-semibold uppercase text-muted-foreground">Modules</div>
         <SidebarMenu>
           {(modules ?? []).map((m: any) => (
             <SidebarMenuItem key={m._id}>
-              <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport">
-                {m.title}
-              </Link>
+              <SidebarMenuButton asChild size="sm">
+                <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport">
+                  {m.title}
+                </Link>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
         </SidebarMenu>

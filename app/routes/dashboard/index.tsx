@@ -19,10 +19,14 @@ export default function Page() {
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1">
-        <div className="flex-1 p-4 space-y-4">
-          {isAdmin && (
-            <AdminInlineUploader />
+        <div className="flex-1 p-4 space-y-6">
+          {!isAdmin && (
+            <>
+              <SectionCards />
+              <ChartAreaInteractive />
+            </>
           )}
+          {isAdmin && <AdminInlineUploader />}
           <MainLearningPanel />
           {emailEnabled && (
             <div className="mt-6">
