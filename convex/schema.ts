@@ -48,4 +48,111 @@ export default defineSchema({
     .index("type", ["type"])
     .index("polarEventId", ["polarEventId"])
     .index("by_webhook_id", ["webhookId"]),
+
+  // MVP additions
+  profiles: defineTable({
+    userId: v.string(),
+    examBoard: v.optional(v.string()),
+    tier: v.optional(v.string()),
+    pathway: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    smsOptIn: v.optional(v.boolean()),
+    smsPrefs: v.optional(
+      v.object({
+        milestoneMode: v.optional(v.string()),
+        quietHoursStart: v.optional(v.string()),
+        quietHoursEnd: v.optional(v.string()),
+        monthlyCap: v.optional(v.number()),
+      })
+    ),
+    locale: v.optional(v.string()),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"]),
+
+  modules: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    order: v.optional(v.number()),
+    subject: v.optional(v.string()),
+    examBoard: v.optional(v.string()),
+    tier: v.optional(v.string()),
+    createdAt: v.optional(v.number()),
+  })
+    .index("by_slug", ["slug"]),
+
+  videos: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    description: v.optional(v.string()),
+    durationSec: v.optional(v.number()),
+    createdBy: v.optional(v.string()),
+    publishedAt: v.optional(v.number()),
+    previewUnlocked: v.optional(v.boolean()),
+    order: v.optional(v.number()),
+    moduleId: v.optional(v.id("modules")),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_slug", ["slug"]) 
+    .index("by_module", ["moduleId"]),
+
+  video_assets: defineTable({
+    videoId: v.id("videos"),
+    provider: v.literal("convex"),
+    variant: v.optional(v.string()),
+    storageId: v.id("_storage"),
+    bytes: v.optional(v.number()),
+    posterStorageId: v.optional(v.id("_storage")),
+    createdAt: v.optional(v.number()),
+  })
+    .index("by_video", ["videoId"]),
+
+  resources: defineTable({
+    ownerType: v.string(), // "video" | "module"
+    ownerId: v.union(v.id("videos"), v.id("modules")),
+    kind: v.string(), // pdf|image|notes|other
+    title: v.string(),
+    storageId: v.id("_storage"),
+    size: v.optional(v.number()),
+    createdAt: v.optional(v.number()),
+  })
+    .index("by_owner", ["ownerType", "ownerId"]),
+
+  entitlements: defineTable({
+    userId: v.string(),
+    ownerType: v.string(),
+    ownerId: v.optional(v.string()),
+    source: v.optional(v.string()),
+    createdAt: v.optional(v.number()),
+    expiresAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"]),
+
+  view_events: defineTable({
+    userId: v.string(),
+    videoId: v.id("videos"),
+    positionSec: v.number(),
+    kind: v.string(), // progress|complete
+    createdAt: v.number(),
+  })
+    .index("by_user_video", ["userId", "videoId"]) 
+    .index("by_video", ["videoId"]),
+
+  sms_notifications: defineTable({
+    userId: v.string(),
+    phone: v.string(),
+    template: v.string(),
+    moduleId: v.optional(v.string()),
+    milestonePct: v.optional(v.number()),
+    payload: v.optional(v.any()),
+    sentAt: v.optional(v.number()),
+    status: v.optional(v.string()),
+    error: v.optional(v.string()),
+    dayKey: v.optional(v.string()),
+  })
+    .index("by_user", ["userId"]) 
+    .index("by_phone", ["phone"]) 
+    .index("by_milestone", ["userId", "moduleId", "milestonePct"]),
 });

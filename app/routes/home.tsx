@@ -14,10 +14,10 @@ const FAQ = lazy(() => import("~/components/homepage/faq"));
 const Footer = lazy(() => import("~/components/homepage/footer"));
 
 export function meta({}: Route.MetaArgs) {
-  const title = "Kaizen - Launch Your SAAS Quickly";
+  const title = "Qaalib - Bilingual GCSE/IGCSE Maths";
   const description =
-    "This powerful starter kit is designed to help you launch your SAAS application quickly and efficiently.";
-  const keywords = "Kaizen, SAAS, Launch, Quickly, Efficiently";
+    "Bilingual English–Somali GCSE/IGCSE maths platform with videos, notes, quizzes, and progress tracking.";
+  const keywords = "Qaalib, GCSE, IGCSE, Maths, Somali, Bilingual";
   const siteUrl = "https://www.kaizen.codeandcreed.tech/";
   const imageUrl = "/kaizen.png";
 
@@ -36,7 +36,7 @@ export function meta({}: Route.MetaArgs) {
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
     { property: "og:url", content: siteUrl },
-    { property: "og:site_name", content: "Kaizen" },
+    { property: "og:site_name", content: "Qaalib" },
 
     // Twitter Card
     { name: "twitter:card", content: "summary_large_image" },
@@ -50,7 +50,7 @@ export function meta({}: Route.MetaArgs) {
       name: "keywords",
       content: keywords,
     },
-    { name: "author", content: "Kaizen" },
+    { name: "author", content: "Qaalib" },
     { name: "favicon", content: imageUrl },
   ];
 }

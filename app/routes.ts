@@ -27,6 +27,10 @@ const routes: RouteConfig = [
     route("dashboard/settings", "routes/dashboard/settings.tsx"),
     route("dashboard/chat", "routes/dashboard/chat.tsx"),
   ]),
+
+  // MVP videos
+  route("videos", "routes/videos.tsx"),
+  route("videos/:slug", "routes/videos.$slug.tsx"),
 ];
 
 export default routes satisfies RouteConfig;

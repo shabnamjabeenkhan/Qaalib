@@ -77,7 +77,7 @@ export default function IntegrationsSection({
             </div>
             <div className="mx-auto mt-6 max-w-2xl space-y-6 text-center sm:mt-0 sm:text-left">
               <h2 className="text-balance text-3xl font-semibold md:text-4xl">
-                Kaizen
+                Qaalib
               </h2>
               <p className="text-muted-foreground text-3xl">
                 Private React Router v7 Boilerplate. Available exclusively for Accelerator members.

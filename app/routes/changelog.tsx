@@ -5,7 +5,7 @@ import type { Route } from "./+types/changelog";
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "Changelog - Kaizen" },
+    { title: "Changelog - Qaalib" },
     { name: "description", content: "Stay updated with the latest changes and improvements to Kaizen." },
   ];
 }
@@ -26,7 +26,7 @@ export default function Changelog() {
       date: "July 7, 2025",
       title: "Initial Launch",
       changes: [
-        "🎉 Initial launch of Kaizen - Modern full-stack SaaS starter template",
+        "🎉 Initial launch of Qaalib - Bilingual GCSE/IGCSE platform",
         "React Router v7 with SSR support",
         "Convex real-time database integration", 
         "Clerk authentication system",

@@ -1,0 +1,62 @@
+import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => ctx.storage.generateUploadUrl(),
+});
+
+export const attachResource = mutation({
+  args: {
+    ownerType: v.string(), // video|module
+    ownerId: v.union(v.id("videos"), v.id("modules")),
+    kind: v.string(),
+    title: v.string(),
+    storageId: v.id("_storage"),
+    size: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const id = await ctx.db.insert("resources", {
+      ...args,
+      createdAt: Date.now(),
+    });
+    return id;
+  },
+});
+
+export const listForOwner = query({
+  args: { ownerType: v.string(), ownerId: v.union(v.id("videos"), v.id("modules")) },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("resources")
+      .withIndex("by_owner", (q) => q.eq("ownerType", args.ownerType as any).eq("ownerId", args.ownerId as any))
+      .order("asc")
+      .collect();
+  },
+});
+
+export const listWithUrls = query({
+  args: { ownerType: v.optional(v.string()), ownerId: v.optional(v.union(v.id("videos"), v.id("modules"))) },
+  handler: async (ctx, args) => {
+    if (!args.ownerType || !args.ownerId) return [];
+    const items = await ctx.db
+      .query("resources")
+      .withIndex("by_owner", (q) => q.eq("ownerType", args.ownerType as any).eq("ownerId", args.ownerId as any))
+      .order("asc")
+      .collect();
+    const withUrls = await Promise.all(items.map(async (r) => ({
+      ...r,
+      url: await ctx.storage.getUrl(r.storageId),
+    })));
+    return withUrls;
+  },
+});
+
+export const deleteResource = mutation({
+  args: { id: v.id("resources") },
+  handler: async (ctx, args) => {
+    await ctx.db.delete(args.id);
+  },
+});
+
+

@@ -8,42 +8,29 @@ export default function ContentSection() {
       <div className="mx-auto max-w-5xl px-6">
         <div className="grid gap-6 md:grid-cols-2 md:gap-12">
           <h2 className="text-4xl font-medium">
-            Type-safe, AI-friendly codebase.
+            Bilingual GCSE/IGCSE Maths, built for Somali learners.
           </h2>
           <div className="space-y-6">
             <p>
-              Built end-to-end in TypeScript.
+              Short, annotated video lessons in English + Somali, plus notes, quizzes, and progress tracking. Built to help students and adults reach GCSE/IGCSE goals.
             </p>
             <p>
-              Every prop, query and mutation is fully typed <em>across</em> the stack. Autocomplete just works and refactors are painless.
+              Start free with intro modules. Upgrade anytime for full access. Parental SMS updates available on progress milestones.
             </p>
-            <p>
-              Powered by <span className="font-bold">Convex</span>, your entire
-              backend—database, storage, cron jobs, and auth hooks—is expressed
-              as plain code. No YAML, no dashboards, no hidden state.
-            </p>
-
-            <p>
-              Large-language models can read the source tree and generate new
-              backend logic in seconds, giving you accurate scaffolds for any
-              use-case without bolting on extra services.
-            </p>
-
-            <p>
-              <span className="font-bold">One repo, one language.</span> Zero
-              third-party glue.
-            </p>
-            <Button
-              asChild
-              variant="secondary"
-              size="sm"
-              className="gap-1 pr-1.5"
-            >
-              <Link to="https://www.convex.dev/" target="_blank" rel="noopener noreferrer">
-                <span>Learn More About Convex</span>
-                <ChevronRight className="size-2" />
-              </Link>
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button asChild size="sm" className="gap-1 pr-1.5">
+                <Link to="/sign-up">
+                  <span>Get Started</span>
+                  <ChevronRight className="size-2" />
+                </Link>
+              </Button>
+              <Button asChild variant="secondary" size="sm" className="gap-1 pr-1.5">
+                <Link to="/videos">
+                  <span>Browse Videos</span>
+                  <ChevronRight className="size-2" />
+                </Link>
+              </Button>
+            </div>
           </div>
         </div>
       </div>

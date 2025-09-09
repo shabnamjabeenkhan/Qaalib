@@ -26,8 +26,8 @@ export const sendTestEmail = internalMutation({
       ctx,
       "Test <test@mydomain.com>",
       "delivered@resend.dev",
-      "Test Email from Kaizen",
-      "This is a test email from your Kaizen app!"
+      "Test Email from Qaalib",
+      "This is a test email from your Qaalib app!"
     );
   },
 });
@@ -46,7 +46,7 @@ export const sendTestEmailToAddress = action({
     }
 
     const fromEmail = process.env.SENDER_EMAIL || "test@resend.dev";
-    const companyName = process.env.COMPANY_NAME || "Kaizen";
+    const companyName = process.env.COMPANY_NAME || "Qaalib";
     
     try {
       await resend.sendEmail(
@@ -69,7 +69,7 @@ export const sendWelcomeEmail = internalMutation({
   args: { email: v.string(), name: v.string() },
   handler: async (ctx, { email, name }) => {
     const fromEmail = process.env.SENDER_EMAIL || "welcome@resend.dev";
-    const companyName = process.env.COMPANY_NAME || "Kaizen";
+    const companyName = process.env.COMPANY_NAME || "Qaalib";
     
     await resend.sendEmail(
       ctx,
