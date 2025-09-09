@@ -155,4 +155,18 @@ export default defineSchema({
     .index("by_user", ["userId"]) 
     .index("by_phone", ["phone"]) 
     .index("by_milestone", ["userId", "moduleId", "milestonePct"]),
+
+  // Per-user per-module progress (MVP for student progress tracking)
+  user_module_progress: defineTable({
+    userId: v.string(), // Clerk subject / tokenIdentifier
+    moduleId: v.id("modules"),
+    // Simple state for MVP
+    completed: v.optional(v.boolean()),
+    percent: v.optional(v.number()), // 0..100, optional for future finer granularity
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_user_module", ["userId", "moduleId"]) 
+    .index("by_user", ["userId"]),
 });

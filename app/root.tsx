@@ -127,7 +127,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
   return (
     <ClerkProvider
       loaderData={loaderData}
-      signUpFallbackRedirectUrl="/"
+      signUpFallbackRedirectUrl="/post-signup"
       signInFallbackRedirectUrl="/"
     >
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
@@ -144,7 +144,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
     return (
       <ClerkProvider
         loaderData={loaderData}
-        signUpFallbackRedirectUrl="/"
+        signUpFallbackRedirectUrl="/post-signup"
         signInFallbackRedirectUrl="/"
       >
         <Outlet />

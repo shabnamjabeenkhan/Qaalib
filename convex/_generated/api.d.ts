@@ -10,6 +10,8 @@
 
 import type * as http from "../http.js";
 import type * as modules from "../modules.js";
+import type * as profiles from "../profiles.js";
+import type * as progress from "../progress.js";
 import type * as resources from "../resources.js";
 import type * as sendEmails from "../sendEmails.js";
 import type * as subscriptions from "../subscriptions.js";
@@ -33,6 +35,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   http: typeof http;
   modules: typeof modules;
+  profiles: typeof profiles;
+  progress: typeof progress;
   resources: typeof resources;
   sendEmails: typeof sendEmails;
   subscriptions: typeof subscriptions;

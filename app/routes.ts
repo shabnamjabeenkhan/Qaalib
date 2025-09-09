@@ -16,16 +16,20 @@ const routes: RouteConfig = [
   // Authentication routes (always included, conditionally rendered)
   route("sign-in/*", "routes/sign-in.tsx"),
   route("sign-up/*", "routes/sign-up.tsx"),
+  route("post-signup", "routes/post-signup.tsx"),
   
-  // Pricing routes (always included, conditionally rendered)
-  route("pricing", "routes/pricing.tsx"),
+  // Success route (after checkout)
   route("success", "routes/success.tsx"),
+  
+  // Onboarding route
+  route("onboarding", "routes/onboarding.tsx"),
   
   // Dashboard routes (always included)
   layout("routes/dashboard/layout.tsx", [
     route("dashboard", "routes/dashboard/index.tsx"),
     route("dashboard/settings", "routes/dashboard/settings.tsx"),
     route("dashboard/chat", "routes/dashboard/chat.tsx"),
+    route("dashboard/admin", "routes/dashboard/admin.tsx"),
   ]),
 
   // MVP videos

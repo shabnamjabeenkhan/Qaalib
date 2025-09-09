@@ -112,7 +112,7 @@ export default function SubscriptionStatus() {
         </CardHeader>
         <CardContent>
           <Button asChild className="w-full">
-            <a href="/pricing">View Plans</a>
+            <span>View Plans</span>
           </Button>
         </CardContent>
       </Card>

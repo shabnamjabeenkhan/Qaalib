@@ -69,36 +69,45 @@ const createCheckout = async ({
   return result;
 };
 
-export const getAvailablePlansQuery = query({
+export const getAvailablePlansQuery = action({
   handler: async (ctx) => {
-    const polar = new Polar({
-      server: (process.env.POLAR_SERVER as "sandbox" | "production") || "sandbox",
-      accessToken: process.env.POLAR_ACCESS_TOKEN,
-    });
+    try {
+      if (!process.env.POLAR_ACCESS_TOKEN || !process.env.POLAR_ORGANIZATION_ID) {
+        return { items: [], disabled: true, reason: "Polar not configured" };
+      }
 
-    const { result } = await polar.products.list({
-      organizationId: process.env.POLAR_ORGANIZATION_ID,
-      isArchived: false,
-    });
+      const polar = new Polar({
+        server: (process.env.POLAR_SERVER as "sandbox" | "production") || "sandbox",
+        accessToken: process.env.POLAR_ACCESS_TOKEN,
+      });
 
-    // Transform the data to remove Date objects and keep only needed fields
-    const cleanedItems = result.items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      description: item.description,
-      isRecurring: item.isRecurring,
-      prices: item.prices.map((price: any) => ({
-        id: price.id,
-        amount: price.priceAmount,
-        currency: price.priceCurrency,
-        interval: price.recurringInterval,
-      })),
-    }));
+      const { result } = await polar.products.list({
+        organizationId: process.env.POLAR_ORGANIZATION_ID,
+        isArchived: false,
+      });
 
-    return {
-      items: cleanedItems,
-      pagination: result.pagination,
-    };
+      // Transform the data to remove Date objects and keep only needed fields
+      const cleanedItems = result.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        isRecurring: item.isRecurring,
+        prices: item.prices.map((price: any) => ({
+          id: price.id,
+          amount: price.priceAmount,
+          currency: price.priceCurrency,
+          interval: price.recurringInterval,
+        })),
+      }));
+
+      return {
+        items: cleanedItems,
+        pagination: result.pagination,
+      };
+    } catch (error) {
+      console.error("getAvailablePlansQuery action failed", error);
+      return { items: [], error: "Failed to load plans" };
+    }
   },
 });
 

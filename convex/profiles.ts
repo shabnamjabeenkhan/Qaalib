@@ -1,0 +1,53 @@
+import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+
+export const get = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .unique();
+
+    return profile;
+  },
+});
+
+export const upsertOnboarding = mutation({
+  args: {
+    pathway: v.string(),
+    phone: v.optional(v.string()),
+    smsOptIn: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
+    const existing = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .unique();
+
+    const payload = {
+      userId: identity.subject,
+      pathway: args.pathway,
+      phone: args.phone,
+      smsOptIn: !!args.phone && args.smsOptIn === true,
+      updatedAt: Date.now(),
+      createdAt: existing?.createdAt ?? Date.now(),
+    } as const;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, payload as any);
+      return await ctx.db.get(existing._id);
+    }
+
+    const id = await ctx.db.insert("profiles", payload as any);
+    return await ctx.db.get(id);
+  },
+});
+
+

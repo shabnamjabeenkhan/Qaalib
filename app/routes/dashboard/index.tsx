@@ -1,13 +1,14 @@
 "use client";
 import { ChartAreaInteractive } from "~/components/dashboard/chart-area-interactive";
 import { SectionCards } from "~/components/dashboard/section-cards";
+import StudentProgress from "~/components/dashboard/student-progress";
 import { TestEmailForm } from "~/components/dashboard/test-email-form";
 import { isFeatureEnabled, isServiceEnabled } from "../../../config";
 import { useUser } from "@clerk/react-router";
 import { Link } from "react-router";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 
 export default function Page() {
@@ -16,18 +17,20 @@ export default function Page() {
   const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech";
   const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
 
+  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : "");
+  const selectedModuleSlug = params.get('module') || undefined;
+  const showModuleView = !!selectedModuleSlug;
+
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1">
         <div className="flex-1 p-4 space-y-6">
-          {!isAdmin && (
-            <>
-              <SectionCards />
-              <ChartAreaInteractive />
-            </>
-          )}
+          {!isAdmin && (!showModuleView ? (
+            <StudentProgress />
+          ) : (
+            <MainLearningPanel />
+          ))}
           {isAdmin && <AdminInlineUploader />}
-          <MainLearningPanel />
           {emailEnabled && (
             <div className="mt-6">
               <TestEmailForm />
@@ -142,6 +145,50 @@ function AdminInlineUploader() {
     </div>
   );
 }
+function MainLearningPanel() {
+  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : "");
+  const requestedVideoSlug = params.get('video') || undefined;
+  const moduleSlug = params.get('module') || undefined;
+
+  const modules = useQuery(api.modules.listModules, {} as any);
+  const selectedModule = useMemo(() => modules?.find((m: any) => m.slug === moduleSlug), [modules, moduleSlug]);
+
+  const allVideos = useQuery(api.videos.listVideos, {} as any);
+  const videosByModule = useQuery(api.videos.listVideos, selectedModule ? { moduleId: selectedModule._id } as any : undefined as any);
+  const activeList = selectedModule ? videosByModule : allVideos;
+
+  const slug = requestedVideoSlug || (activeList && activeList[0]?.slug) || undefined;
+  const data = useQuery(api.videos.getVideoBySlug, slug ? { slug } : undefined as any);
+  const videoId = data?.video?._id;
+  const vResources = useQuery(api.resources.listWithUrls as any, videoId ? { ownerType: "video", ownerId: videoId } as any : undefined);
+
+  return (
+    <div className="space-y-4">
+      <div className="aspect-video w-full max-w-4xl bg-muted rounded">
+        {data?.url ? (
+          <video className="w-full h-full" src={data.url} controls poster={data.posterUrl ?? undefined} />
+        ) : (
+          <div className="p-6 text-sm text-muted-foreground">Select a module from the sidebar.</div>
+        )}
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="border rounded p-3">
+          <h3 className="font-medium mb-2">Summary</h3>
+          <p className="text-sm text-muted-foreground">{data?.video?.description || "No summary yet."}</p>
+        </div>
+        <div className="border rounded p-3">
+          <h3 className="font-medium mb-2">Resources</h3>
+          <ul className="list-disc ml-5">
+            {vResources?.map((r: any) => (
+              <li key={r._id}><a className="text-blue-600 underline" href={r.url} target="_blank" rel="noreferrer">{r.title}</a></li>
+            )) || <li className="text-muted-foreground">No resources</li>}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 function ModulesList() {
   const modules = useQuery(api.modules.listModules, {} as any);
@@ -209,44 +256,4 @@ function ModulesList() {
   );
 }
 
-function MainLearningPanel() {
-  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : "");
-  const requested = params.get('video') || undefined;
-  const allVideos = useQuery(api.videos.listVideos, {} as any);
-  const slug = requested || (allVideos && allVideos[0]?.slug);
-  const data = useQuery(api.videos.getVideoBySlug, slug ? { slug } : undefined as any);
-  const videoId = data?.video?._id;
-  const vResources = useQuery(api.resources.listWithUrls as any, videoId ? { ownerType: "video", ownerId: videoId } as any : undefined);
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3">
-        <div className="text-sm text-muted-foreground">progress</div>
-        <div className="h-2 w-full max-w-md bg-muted rounded">
-          <div className="h-2 bg-green-500 rounded" style={{ width: "0%" }} />
-        </div>
-      </div>
-      <div className="aspect-video w-full max-w-4xl bg-muted">
-        {data?.url ? (
-          <video className="w-full h-full" src={data.url} controls poster={data.posterUrl ?? undefined} />
-        ) : (
-          <div className="p-6">Select a video from the sidebar.</div>
-        )}
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="border rounded p-3">
-          <h3 className="font-medium mb-2">Summary</h3>
-          <p className="text-sm text-muted-foreground">{data?.video?.description || "No summary yet."}</p>
-        </div>
-        <div className="border rounded p-3">
-          <h3 className="font-medium mb-2">Past papers / Resources</h3>
-          <ul className="list-disc ml-5">
-            {vResources?.map((r: any) => (
-              <li key={r._id}><a className="text-blue-600 underline" href={r.url} target="_blank" rel="noreferrer">{r.title}</a></li>
-            )) || <li className="text-muted-foreground">No resources</li>}
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
-}
+ 
