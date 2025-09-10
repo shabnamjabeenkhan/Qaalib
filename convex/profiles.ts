@@ -18,7 +18,8 @@ export const get = query({
 
 export const upsertOnboarding = mutation({
   args: {
-    pathway: v.string(),
+    examBoard: v.optional(v.string()),
+    pathway: v.optional(v.string()),
     phone: v.optional(v.string()),
     smsOptIn: v.optional(v.boolean()),
   },
@@ -33,7 +34,8 @@ export const upsertOnboarding = mutation({
 
     const payload = {
       userId: identity.subject,
-      pathway: args.pathway,
+      examBoard: args.examBoard ?? existing?.examBoard,
+      pathway: args.pathway ?? existing?.pathway,
       phone: args.phone,
       smsOptIn: !!args.phone && args.smsOptIn === true,
       updatedAt: Date.now(),

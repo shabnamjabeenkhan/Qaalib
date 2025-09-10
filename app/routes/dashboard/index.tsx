@@ -1,15 +1,14 @@
 "use client";
-import { ChartAreaInteractive } from "~/components/dashboard/chart-area-interactive";
-import { SectionCards } from "~/components/dashboard/section-cards";
 import StudentProgress from "~/components/dashboard/student-progress";
 import { TestEmailForm } from "~/components/dashboard/test-email-form";
 import { isFeatureEnabled, isServiceEnabled } from "../../../config";
 import { useUser } from "@clerk/react-router";
-import { Link } from "react-router";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { Skeleton } from "~/components/ui/skeleton";
 
 export default function Page() {
   const emailEnabled = isFeatureEnabled('email') && isServiceEnabled('resend');
@@ -153,37 +152,117 @@ function MainLearningPanel() {
   const modules = useQuery(api.modules.listModules, {} as any);
   const selectedModule = useMemo(() => modules?.find((m: any) => m.slug === moduleSlug), [modules, moduleSlug]);
 
-  const allVideos = useQuery(api.videos.listVideos, {} as any);
-  const videosByModule = useQuery(api.videos.listVideos, selectedModule ? { moduleId: selectedModule._id } as any : undefined as any);
-  const activeList = selectedModule ? videosByModule : allVideos;
-
-  const slug = requestedVideoSlug || (activeList && activeList[0]?.slug) || undefined;
+  // Single video per module: pick the module's video
+  const videosForModule = useQuery(api.videos.listVideos, selectedModule ? { moduleId: selectedModule._id } as any : undefined as any);
+  const slug = requestedVideoSlug || (videosForModule && videosForModule[0]?.slug) || undefined;
   const data = useQuery(api.videos.getVideoBySlug, slug ? { slug } : undefined as any);
   const videoId = data?.video?._id;
   const vResources = useQuery(api.resources.listWithUrls as any, videoId ? { ownerType: "video", ownerId: videoId } as any : undefined);
 
+  // Completion state & toggle (syncs with sidebar)
+  const progress = useQuery(api.progress.list, {} as any) || [];
+  const toggleProgress = useMutation(api.progress.toggleComplete);
+  const [optimisticCompleted, setOptimisticCompleted] = useState<Record<string, boolean>>({});
+  const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
+  const serverCompleted = selectedModule
+    ? !!(progress.find((x: any) => x.moduleId === selectedModule._id)?.completed) ||
+      (progress.find((x: any) => x.moduleId === selectedModule._id)?.percent === 100)
+    : false;
+  const isCompleted = selectedModule
+    ? (optimisticCompleted[selectedModule._id] !== undefined
+        ? optimisticCompleted[selectedModule._id]
+        : serverCompleted)
+    : false;
+  const isPending = selectedModule ? !!pendingIds[selectedModule._id] : false;
+
   return (
     <div className="space-y-4">
-      <div className="aspect-video w-full max-w-4xl bg-muted rounded">
-        {data?.url ? (
-          <video className="w-full h-full" src={data.url} controls poster={data.posterUrl ?? undefined} />
-        ) : (
-          <div className="p-6 text-sm text-muted-foreground">Select a module from the sidebar.</div>
-        )}
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="border rounded p-3">
-          <h3 className="font-medium mb-2">Summary</h3>
-          <p className="text-sm text-muted-foreground">{data?.video?.description || "No summary yet."}</p>
-        </div>
-        <div className="border rounded p-3">
-          <h3 className="font-medium mb-2">Resources</h3>
-          <ul className="list-disc ml-5">
-            {vResources?.map((r: any) => (
-              <li key={r._id}><a className="text-blue-600 underline" href={r.url} target="_blank" rel="noreferrer">{r.title}</a></li>
-            )) || <li className="text-muted-foreground">No resources</li>}
-          </ul>
-        </div>
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between gap-4">
+            <CardTitle className="text-base">
+              {selectedModule ? selectedModule.title : "Select a module from the sidebar"}
+            </CardTitle>
+            {selectedModule && (
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-green-600 disabled:opacity-60"
+                  checked={isCompleted}
+                  disabled={isPending}
+                  onChange={async () => {
+                    if (!selectedModule) return;
+                    const next = !isCompleted;
+                    setOptimisticCompleted((prev) => ({ ...prev, [selectedModule._id]: next }));
+                    setPendingIds((prev) => ({ ...prev, [selectedModule._id]: true }));
+                    try {
+                      await toggleProgress({ moduleId: selectedModule._id } as any);
+                    } catch (e) {
+                      setOptimisticCompleted((prev) => ({ ...prev, [selectedModule._id]: !next }));
+                    } finally {
+                      setPendingIds((prev) => ({ ...prev, [selectedModule._id]: false }));
+                    }
+                  }}
+                />
+                <span>{isCompleted ? "Completed" : "Mark complete"}</span>
+              </label>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="aspect-video w-full rounded bg-muted">
+            {data?.url ? (
+              <video className="w-full h-full" src={data.url} controls poster={data.posterUrl ?? undefined} />
+            ) : selectedModule ? (
+              <div className="p-6 text-sm text-muted-foreground">Video for this module isn’t available yet.</div>
+            ) : (
+              <div className="p-6">
+                <Skeleton className="h-full w-full aspect-video rounded" />
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Card className="lg:col-span-2">
+          <CardHeader className="pb-2"><CardTitle className="text-base">Summary</CardTitle></CardHeader>
+          <CardContent>
+            {data === undefined ? (
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-4 w-2/3" />
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">{data?.video?.description || "No summary yet."}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Resources</CardTitle></CardHeader>
+          <CardContent>
+            {vResources === undefined ? (
+              <div className="space-y-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-4 w-5/6" />
+                ))}
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {(vResources?.length ?? 0) === 0 && (
+                  <li className="text-sm text-muted-foreground">No resources</li>
+                )}
+                {vResources?.map((r: any) => (
+                  <li key={r._id}>
+                    <a className="text-blue-600 underline" href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Separator } from "~/components/ui/separator";
 
-const STEPS = ["Choose subject", "Confirm details", "Parent SMS (optional)", "Done"] as const;
+const STEPS = ["Exam board", "Choose subject", "Parent SMS (optional)", "Done"] as const;
 
 export async function loader({}: Route.LoaderArgs) {
   return {};
@@ -26,19 +26,25 @@ export default function Onboarding() {
 
   const profile = useQuery(api.profiles.get, {} as any);
   const saveProfile = useMutation(api.profiles.upsertOnboarding);
-
-  // Gate: must be signed in, not admin, and not already completed
-  if (!isSignedIn) return <Navigate to="/sign-in" replace />;
-  if (isAdmin) return <Navigate to="/dashboard" replace />;
-  if (profile && profile.pathway) return <Navigate to="/dashboard" replace />;
-
+  
   const [step, setStep] = useState(0);
+  const [examBoard, setExamBoard] = useState<string>("");
   const [pathway, setPathway] = useState<string>("");
   const [phone, setPhone] = useState<string>("");
   const [smsOptIn, setSmsOptIn] = useState<boolean>(false);
 
+  // Compute redirect after hooks/state are declared to avoid hooks-order issues
+  const redirectTo = !isSignedIn
+    ? "/sign-in"
+    : isAdmin
+    ? "/dashboard"
+    : profile && profile.pathway
+    ? "/dashboard"
+    : null;
+
   useEffect(() => {
     if (profile) {
+      if (profile.examBoard) setExamBoard(profile.examBoard);
       if (profile.pathway) setPathway(profile.pathway);
       if (profile.phone) setPhone(profile.phone);
       if (profile.smsOptIn) setSmsOptIn(!!profile.smsOptIn);
@@ -46,23 +52,25 @@ export default function Onboarding() {
   }, [profile]);
 
   const canNext = useMemo(() => {
-    if (step === 0) return pathway.trim().length > 0;
-    if (step === 1) return true;
+    if (step === 0) return examBoard.trim().length > 0;
+    if (step === 1) return pathway.trim().length > 0;
     if (step === 2) {
       if (!smsOptIn) return true; // optional
       return /^[+]?\d[\d\s-]{7,}$/.test(phone.trim());
     }
     return true;
-  }, [step, pathway, phone, smsOptIn]);
+  }, [step, examBoard, pathway, phone, smsOptIn]);
 
   const onNext = async () => {
     if (step < STEPS.length - 1) {
-      if (step === 2) {
-        await saveProfile({ pathway, phone: phone || undefined, smsOptIn } as any);
+      if (step === 0) {
+        await saveProfile({ examBoard } as any);
+      } else if (step === 2) {
+        await saveProfile({ examBoard, pathway, phone: phone || undefined, smsOptIn } as any);
       }
       setStep((s) => s + 1);
     } else {
-      await saveProfile({ pathway, phone: phone || undefined, smsOptIn } as any);
+      await saveProfile({ examBoard, pathway, phone: phone || undefined, smsOptIn } as any);
       navigate("/dashboard");
     }
   };
@@ -70,14 +78,46 @@ export default function Onboarding() {
   const onBack = () => setStep((s) => Math.max(0, s - 1));
 
   return (
+    redirectTo ? <Navigate to={redirectTo} replace /> :
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card className="w-full max-w-xl shadow-lg">
         <CardContent className="p-6">
           <Stepper step={step} />
           <Separator className="my-6" />
-          <div className="relative min-h-[260px]">
+          <div className="relative min-h-[360px] pb-16">
             <AnimatePresence mode="wait">
               {step === 0 && (
+                <StepContainer key="step-0">
+                  <div className="space-y-4">
+                    <h2 className="text-xl font-semibold">Select your exam board</h2>
+                    <p className="text-muted-foreground">Choose your UK exam board to personalise content.</p>
+                    <div className="grid grid-cols-1 gap-3">
+                      {[
+                        { id: "aqa", label: "AQA" },
+                        { id: "edexcel", label: "Pearson Edexcel" },
+                        { id: "ocr", label: "OCR" },
+                        { id: "wjec", label: "WJEC / Eduqas" },
+                        { id: "ccea", label: "CCEA (Northern Ireland)" },
+                        { id: "caie", label: "Cambridge International (CAIE)" },
+                      ].map((s) => (
+                        <label key={s.id} className={`border rounded-md px-4 py-3 cursor-pointer transition ${examBoard === s.id ? "border-primary ring-2 ring-primary/30" : "hover:border-primary/50"}`}>
+                          <input
+                            type="radio"
+                            className="hidden"
+                            name="examBoard"
+                            value={s.id}
+                            checked={examBoard === s.id}
+                            onChange={() => setExamBoard(s.id)}
+                          />
+                          {s.label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </StepContainer>
+              )}
+
+              {step === 1 && (
                 <StepContainer key="step-0">
                   <div className="space-y-4">
                     <h2 className="text-xl font-semibold">Choose your subject</h2>
@@ -101,21 +141,6 @@ export default function Onboarding() {
                           {s.label}
                         </label>
                       ))}
-                    </div>
-                  </div>
-                </StepContainer>
-              )}
-
-              {step === 1 && (
-                <StepContainer key="step-1">
-                  <div className="space-y-4">
-                    <h2 className="text-xl font-semibold">Confirm your details</h2>
-                    <p className="text-muted-foreground">We’ll use this to personalise your experience.</p>
-                    <div className="space-y-3">
-                      <div>
-                        <Label>Selected subject</Label>
-                        <Input value={pathway} readOnly />
-                      </div>
                     </div>
                   </div>
                 </StepContainer>
@@ -197,7 +222,7 @@ function Stepper({ step }: { step: number }) {
 function StepContainer({ children }: { children: React.ReactNode }) {
   return (
     <motion.div
-      className="absolute inset-0"
+      className="absolute inset-0 overflow-auto pr-1"
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}

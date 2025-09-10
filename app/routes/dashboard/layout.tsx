@@ -12,36 +12,26 @@ export async function loader(args: Route.LoaderArgs) {
   const paymentsEnabled = isFeatureEnabled("payments");
   const convexEnabled = isFeatureEnabled("convex") && isServiceEnabled("convex");
 
-  let userId: string | null = null;
-  let user: any = null;
-
   // 1. Authentication
   if (authEnabled) {
     const { getAuth } = await import("@clerk/react-router/ssr.server");
-    const { createClerkClient } = await import("@clerk/react-router/api.server");
 
     const auth = await getAuth(args);
-    userId = auth.userId;
+    const userId = auth.userId;
 
     // Redirect to sign-in if not authenticated
     if (!userId) {
       throw redirect("/sign-in");
     }
-
-    // Fetch user details (required for sidebar)
-    user = await createClerkClient({
-      // Secret key is guaranteed to exist if auth is enabled
-      secretKey: process.env.CLERK_SECRET_KEY as string,
-    }).users.getUser(userId);
   }
 
   // 2. Subscription check removed: dashboard is accessible regardless of subscription status
 
-  return { user, authEnabled, paymentsEnabled };
+  return { authEnabled, paymentsEnabled };
 }
 
 export default function DashboardLayout() {
-  const { user, authEnabled } = useLoaderData();
+  const { authEnabled } = useLoaderData();
 
   return (
     <SidebarProvider
@@ -52,9 +42,9 @@ export default function DashboardLayout() {
         } as React.CSSProperties
       }
     >
-      <AppSidebar variant="inset" user={user} />
+      <AppSidebar variant="inset" />
       <SidebarInset>
-        {authEnabled && <UserSync />}
+        {/* UserSync already runs globally in root when auth+convex enabled */}
         <SiteHeader />
         <Outlet />
       </SidebarInset>

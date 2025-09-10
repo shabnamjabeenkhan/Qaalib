@@ -1,8 +1,10 @@
 import { IconDashboard, IconSettings, IconMessageCircle } from "@tabler/icons-react";
+import { IconTool } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router";
+import { useUser } from "@clerk/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavMain } from "./nav-main";
 import { NavSecondary } from "./nav-secondary";
 import { NavUser } from "./nav-user";
@@ -31,16 +33,17 @@ const data = {
 
 export function AppSidebar({
   variant,
-  user,
 }: {
   variant: "sidebar" | "floating" | "inset";
-  user: any;
 }) {
   const location = useLocation();
+  const { user, isLoaded, isSignedIn } = useUser();
   const modules = useQuery(api.modules.listModules, {} as any);
   const progress = useConvexQuery(convexApi.progress.list, {} as any) || [];
   const toggleComplete = useConvexMutation(convexApi.progress.toggleComplete);
   const seedModules = useMutation(api.modules.seedPlaceholders);
+  const [optimisticCompleted, setOptimisticCompleted] = useState<Record<string, boolean>>({});
+  const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
   const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
   const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
   // Auto-seed placeholders globally (one-shot on first viewer) to visualize long module list
@@ -77,6 +80,17 @@ export function AppSidebar({
             </SidebarMenuItem>
           </SidebarMenu>
         )}
+        {isAdmin && (
+          <SidebarMenu className="mt-2">
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild className="text-sm">
+                <Link to="/dashboard/admin" prefetch="viewport">
+                  <span className="inline-flex items-center gap-2"><IconTool size={14} /> Admin Panel</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
         <div className="pl-3 pr-2 py-3 text-xs font-semibold uppercase text-muted-foreground">Modules</div>
         <SidebarMenu>
           {modules === undefined && (
@@ -91,23 +105,56 @@ export function AppSidebar({
           )}
           {(modules ?? []).map((m: any) => {
             const p = progress.find((x: any) => x.moduleId === m._id);
-            const isCompleted = !!p?.completed || p?.percent === 100;
+            const serverCompleted = !!p?.completed || p?.percent === 100;
+            const isCompleted =
+              optimisticCompleted[m._id] !== undefined
+                ? optimisticCompleted[m._id]
+                : serverCompleted;
             const selectedSlug = new URLSearchParams(location.search).get("module");
             const isSelected = selectedSlug === m.slug;
+            const isPending = !!pendingIds[m._id];
             return (
               <SidebarMenuItem key={m._id}>
-                <div className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${isCompleted ? "bg-green-50 text-green-800" : "text-foreground"} ${isSelected ? "ring-2 ring-primary bg-primary/5" : ""}`}>
+                <div
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 transition-all
+                    ${isSelected
+                      ? "bg-primary/10 text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.6),0_2px_6px_-2px_hsl(var(--primary)/0.25)]"
+                      : isCompleted
+                        ? "bg-green-50 text-green-800"
+                        : "text-foreground hover:bg-sidebar-accent/60"}
+                  `}
+                >
                   <input
                     type="checkbox"
                     checked={isCompleted}
-                    onChange={async () => { await toggleComplete({ moduleId: m._id } as any); }}
-                    className="h-4 w-4 accent-green-600"
+                    onChange={async () => {
+                      const next = !isCompleted;
+                      setOptimisticCompleted((prev) => ({ ...prev, [m._id]: next }));
+                      setPendingIds((prev) => ({ ...prev, [m._id]: true }));
+                      try {
+                        await toggleComplete({ moduleId: m._id } as any);
+                      } catch (e) {
+                        // revert on error
+                        setOptimisticCompleted((prev) => ({ ...prev, [m._id]: !next }));
+                      } finally {
+                        setPendingIds((prev) => ({ ...prev, [m._id]: false }));
+                      }
+                    }}
+                    className="h-4 w-4 accent-green-600 disabled:opacity-60"
+                    disabled={isPending}
                     aria-label={isCompleted ? "Mark as incomplete" : "Mark as complete"}
+                    aria-busy={isPending}
                   />
                   <SidebarMenuButton
                     asChild
                     size="sm"
-                    className={`flex-1 justify-center ${isCompleted ? "bg-green-100 text-green-800" : isSelected ? "bg-primary/10 text-primary" : "hover:bg-sidebar-accent"} border border-dashed ${isCompleted ? "border-green-300" : isSelected ? "border-primary" : "border-muted-foreground/30"}`}
+                    className={`flex-1 justify-center transition-colors border
+                      ${isSelected
+                        ? "bg-transparent text-primary border-transparent"
+                        : isCompleted
+                          ? "bg-green-100 text-green-800 border-green-300"
+                          : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
+                    `}
                   >
                     <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport" aria-current={isSelected ? "page" : undefined}>
                       <span className="text-sm font-medium">{m.title}</span>
@@ -120,7 +167,7 @@ export function AppSidebar({
         </SidebarMenu>
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
-      <SidebarFooter>{user && <NavUser user={user} />}</SidebarFooter>
+      <SidebarFooter>{isLoaded && isSignedIn && user && <NavUser user={user} />}</SidebarFooter>
     </Sidebar>
   );
 }

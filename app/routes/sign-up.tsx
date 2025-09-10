@@ -10,7 +10,7 @@ export default function SignUpPage() {
 
   return (
     <div className="flex items-center justify-center h-screen">
-      <SignUp afterSignUpUrl="/post-signup" />
+      <SignUp redirectUrl="/post-signup" afterSignUpUrl="/post-signup" />
     </div>
   );
 }

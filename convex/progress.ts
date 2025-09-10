@@ -52,7 +52,7 @@ export const toggleComplete = mutation({
     const completed = !existing.completed;
     await ctx.db.patch(existing._id, {
       completed,
-      percent: completed ? 100 : (existing.percent && existing.percent > 100 ? 0 : (existing.percent ?? 0)),
+      percent: completed ? 100 : 0,
       completedAt: completed ? now : undefined,
       startedAt: existing.startedAt ?? now,
       updatedAt: now,
