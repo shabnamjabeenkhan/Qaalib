@@ -35,8 +35,8 @@ export const toggleComplete = mutation({
       .withIndex("by_user_module", (q) => q.eq("userId", userId).eq("moduleId", args.moduleId))
       .first();
 
-    const now = Date.now();
     if (!existing) {
+      const now = Date.now();
       await ctx.db.insert("user_module_progress", {
         userId,
         moduleId: args.moduleId as Id<"modules">,
@@ -46,16 +46,35 @@ export const toggleComplete = mutation({
         completedAt: now,
         updatedAt: now,
       });
+      // Log completion event (+1)
+      await ctx.db.insert("user_progress_events", {
+        userId,
+        moduleId: args.moduleId as Id<"modules">,
+        kind: "complete",
+        deltaCompleted: 1,
+        createdAt: now,
+        dayKey: dateKey(now),
+      });
       return { completed: true };
     }
 
     const completed = !existing.completed;
+    const nowTs = Date.now();
     await ctx.db.patch(existing._id, {
       completed,
       percent: completed ? 100 : 0,
-      completedAt: completed ? now : undefined,
-      startedAt: existing.startedAt ?? now,
-      updatedAt: now,
+      completedAt: completed ? nowTs : undefined,
+      startedAt: existing.startedAt ?? nowTs,
+      updatedAt: nowTs,
+    });
+    // Log event: +1 on complete, -1 on reopen
+    await ctx.db.insert("user_progress_events", {
+      userId,
+      moduleId: args.moduleId as Id<"modules">,
+      kind: completed ? "complete" : "reopen",
+      deltaCompleted: completed ? 1 : -1,
+      createdAt: nowTs,
+      dayKey: dateKey(nowTs),
     });
     return { completed };
   },
@@ -85,8 +104,21 @@ export const setPercent = mutation({
         completedAt: pct === 100 ? now : undefined,
         updatedAt: now,
       });
+      if (pct === 100) {
+        await ctx.db.insert("user_progress_events", {
+          userId,
+          moduleId: args.moduleId as Id<"modules">,
+          kind: "complete",
+          deltaCompleted: 1,
+          createdAt: now,
+          dayKey: dateKey(now),
+        });
+      }
       return { percent: pct };
     }
+
+    const wasComplete = !!(existing.completed || existing.percent === 100);
+    const willBeComplete = pct === 100;
 
     await ctx.db.patch(existing._id, {
       percent: pct,
@@ -95,6 +127,27 @@ export const setPercent = mutation({
       startedAt: existing.startedAt ?? now,
       updatedAt: now,
     });
+
+    // Emit completion/reopen events if crossing the 100% threshold
+    if (willBeComplete && !wasComplete) {
+      await ctx.db.insert("user_progress_events", {
+        userId,
+        moduleId: args.moduleId as Id<"modules">,
+        kind: "complete",
+        deltaCompleted: 1,
+        createdAt: now,
+        dayKey: dateKey(now),
+      });
+    } else if (!willBeComplete && wasComplete) {
+      await ctx.db.insert("user_progress_events", {
+        userId,
+        moduleId: args.moduleId as Id<"modules">,
+        kind: "reopen",
+        deltaCompleted: -1,
+        createdAt: now,
+        dayKey: dateKey(now),
+      });
+    }
     return { percent: pct };
   },
 });
@@ -117,27 +170,56 @@ export const overview = query({
     const completedCount = progress.filter((p) => p.completed || p.percent === 100).length;
     const overallPercent = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
 
-    // Velocity: completions per day over the last 14 days
+    // Velocity using EWMA over daily completion deltas
     const now = Date.now();
-    const startWindow = now - 14 * 24 * 60 * 60 * 1000;
-    const recent = progress
-      .filter((p) => (p.completedAt ?? 0) >= startWindow)
-      .map((p) => dateKey(p.completedAt!));
+    const dayMs = 24 * 60 * 60 * 1000;
+    const lookbackDays = 60; // consider the last ~2 months of activity
+    const halfLifeDays = 7; // recent week counts most
+    const startWindow = now - lookbackDays * dayMs;
+    const events = await ctx.db
+      .query("user_progress_events")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    const windowEvents = events.filter((e) => e.createdAt >= startWindow && e.createdAt <= now);
 
-    const perDay: Record<string, number> = {};
-    for (const key of recent) perDay[key] = (perDay[key] || 0) + 1;
-    const days = Object.keys(perDay).length || 1;
-    const modulesPerDay = Object.values(perDay).reduce((a, b) => a + b, 0) / days;
+    // Build per-day net delta map within the lookback
+    const deltaByDay: Record<string, number> = {};
+    for (const e of windowEvents) {
+      const k = e.dayKey ?? dateKey(e.createdAt);
+      deltaByDay[k] = (deltaByDay[k] || 0) + (e.deltaCompleted ?? 0);
+    }
+
+    // EWMA smoothing: alpha derived from half-life (per day sampling)
+    const retention = Math.pow(0.5, 1 / halfLifeDays); // fraction retained per day
+    const alpha = 1 - retention; // smoothing factor
+    let ewma = 0;
+    // iterate oldest -> newest so recent days influence final value most
+    for (let i = lookbackDays - 1; i >= 0; i--) {
+      const ts = now - i * dayMs;
+      const k = dateKey(ts);
+      const delta = deltaByDay[k] || 0; // modules completed that day (can be negative on reopen)
+      ewma = alpha * delta + (1 - alpha) * ewma;
+    }
+    let modulesPerDay = Math.max(0, ewma);
+    const velocityWindowDays = lookbackDays;
 
     const remaining = Math.max(0, totalCount - completedCount);
-    const etaDays = modulesPerDay > 0 ? Math.ceil(remaining / modulesPerDay) : null;
-    const etaDate = etaDays ? new Date(now + etaDays * 24 * 60 * 60 * 1000).toISOString() : null;
+    // If nothing remains, ETA is today (0 days)
+    const etaDays = remaining === 0 ? 0 : modulesPerDay > 0 ? Math.ceil(remaining / modulesPerDay) : null;
+    const etaDate =
+      etaDays !== null
+        ? new Date(now + (etaDays || 0) * 24 * 60 * 60 * 1000).toISOString()
+        : null;
 
     return {
       totalModules: totalCount,
       completedModules: completedCount,
       overallPercent,
       modulesPerDay,
+      velocityWindowDays,
+      velocityMethod: "ewma",
+      velocityHalfLifeDays: halfLifeDays,
+      velocityLookbackDays: lookbackDays,
       remaining,
       etaDays,
       etaDate,
@@ -156,36 +238,86 @@ export const burndown = query({
     const totalModules = await ctx.db.query("modules").collect();
     const total = totalModules.length;
 
-    const progress = await ctx.db
-      .query("user_module_progress")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .collect();
-
     const now = Date.now();
     const start = now - days * 24 * 60 * 60 * 1000;
 
-    // Count completions by day within window
-    const counts: Record<string, number> = {};
-    for (const p of progress) {
-      if (p.completedAt && p.completedAt >= start && p.completedAt <= now) {
-        const k = dateKey(p.completedAt);
-        counts[k] = (counts[k] || 0) + 1;
+    // Pull events for user
+    const events = await ctx.db
+      .query("user_progress_events")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    // Baseline completed count before window = sum of deltas before start
+    const baselineCompleted = events
+      .filter((e) => e.createdAt < start)
+      .reduce((sum, e) => sum + (e.deltaCompleted ?? 0), 0);
+
+    // Build per-day net delta within window
+    const deltaByDay: Record<string, number> = {};
+    for (const e of events) {
+      if (e.createdAt >= start && e.createdAt <= now) {
+        const k = e.dayKey ?? dateKey(e.createdAt);
+        deltaByDay[k] = (deltaByDay[k] || 0) + (e.deltaCompleted ?? 0);
       }
     }
 
-    // Build series from start..now
+    // Build series from start..now applying net deltas (complete reduces remaining, reopen increases)
     const series: { date: string; remaining: number }[] = [];
-    let remaining = total;
-    // Initialize remaining at start by subtracting any completions before start
-    const completedBeforeStart = progress.filter((p) => (p.completedAt ?? 0) < start && (p.completed || p.percent === 100)).length;
-    remaining = Math.max(0, total - completedBeforeStart);
-
+    let remaining = Math.max(0, Math.min(total, total - baselineCompleted));
     for (let i = days; i >= 0; i--) {
       const ts = start + i * 24 * 60 * 60 * 1000;
       const k = dateKey(ts);
-      const completedToday = counts[k] || 0;
-      remaining = Math.max(0, remaining - completedToday);
+      const delta = deltaByDay[k] || 0; // positive: more completed, negative: reopened
+      remaining = Math.max(0, Math.min(total, remaining - delta));
       series.push({ date: k, remaining });
+    }
+    return series;
+  },
+});
+
+// Per-day completions (positive-only), for progress charts
+export const dailyCompletions = query({
+  args: { days: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [] as { date: string; completed: number }[];
+    const userId = identity.subject;
+    const days = args.days ?? 30;
+
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = now - days * dayMs;
+
+    const events = await ctx.db
+      .query("user_progress_events")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    // Baseline completed count before the window
+    const baselineCompleted = events
+      .filter((e) => e.createdAt < start)
+      .reduce((sum, e) => sum + (e.deltaCompleted ?? 0), 0);
+
+    // Net deltas within the window (include negatives so net increases are correct)
+    const deltaByDay: Record<string, number> = {};
+    for (const e of events) {
+      if (e.createdAt >= start && e.createdAt <= now) {
+        const k = e.dayKey ?? dateKey(e.createdAt);
+        deltaByDay[k] = (deltaByDay[k] || 0) + (e.deltaCompleted ?? 0);
+      }
+    }
+
+    const series: { date: string; completed: number }[] = [];
+    let prevCompleted = baselineCompleted;
+    for (let i = days; i >= 0; i--) {
+      const ts = start + i * dayMs;
+      const k = dateKey(ts);
+      const delta = deltaByDay[k] || 0;
+      const todayCompleted = prevCompleted + delta;
+      // Daily new completions are increases vs. previous day; negatives are clamped to 0
+      const dailyIncrease = Math.max(0, todayCompleted - prevCompleted);
+      series.push({ date: k, completed: dailyIncrease });
+      prevCompleted = todayCompleted;
     }
     return series;
   },

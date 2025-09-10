@@ -1,5 +1,29 @@
-[] Add the onboarding flow (see mvp docs). So after a user initially signs up, they get redirected to the onboarding page—as long as they're not the admin user. They will get redirected to the onboarding page. And then from there, they can go through the onboarding flow and choose which example they're with (which subject). 
-
-And then they can enter their number. Optionally, they can enter a number to receive SMS notifications for progress. This is for parents only; obviously, just make it have some text there that says, "this is for parents only" because they can monitor their students' progress.
-
+[] Make sure the ETA calculation is accurate. (i.e. based on how many modules they are completing per day)
 [] Use uploadthing for file storage.
+
+Design components we need:
+
+- Landing page
+  - Navbar
+  - background + Hero
+  - About Me Section (Experience & Proof of Impact)
+    - Helped 100s of students etc. (https://bundui.io/components/count-animation)
+  - Testimonials
+  - Pricing
+  - FAQ
+  - Footer
+- Dashboard
+  - Dropdown
+  - Button
+  - Cards for the metrics containers
+  - Checkbox button (optional)
+  - Chart (use evilcharts)
+  - Use a markdown editor (tiptap?) so that admins can edit the summary section of each module.
+
+Extra:
+  - Custom loadig spinner to be used across the app between page loads
+  - Video card loader - npx shadcn@latest add "https://motion-primitives.com/c/border-trail.json" (https://motion-primitives.com/docs/border-trail)
+  
+
+Extra features:
+  - AI chat functionality where students can ask questions about the lecture and it has context of both the lecture and the notes and the PDF book content. (gpt-4o-mini?)

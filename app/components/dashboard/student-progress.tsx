@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useMutation, useQuery } from "convex/react"
+import { useQuery } from "convex/react"
 import { api } from "../../../convex/_generated/api"
 import { Badge } from "~/components/ui/badge"
 import {
@@ -13,21 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card"
-import { Checkbox } from "~/components/ui/checkbox"
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "~/components/ui/chart"
-
-const chartConfig = {
-  remaining: {
-    label: "Remaining",
-    color: "var(--primary)",
-  },
-} satisfies ChartConfig
+import { MonochromeBarChart } from "~/components/ui/monochrome-bar-chart"
 
 function formatDateISOToShort(iso: string) {
   const d = new Date(iso)
@@ -65,7 +51,11 @@ export function StudentProgressCards() {
           </CardAction>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">
-          <div className="text-muted-foreground">Avg last 14 days</div>
+          <div className="text-muted-foreground">
+            {overview?.velocityMethod === "ewma"
+              ? `EWMA (half-life ${overview?.velocityHalfLifeDays ?? 7}d, lookback ${overview?.velocityLookbackDays ?? overview?.velocityWindowDays ?? 14}d)`
+              : `Avg last ${overview?.velocityWindowDays ?? 14} days`}
+          </div>
         </CardFooter>
       </Card>
       <Card className="@container/card flex-1 min-w-[220px] max-w-[350px]">
@@ -100,44 +90,15 @@ export function StudentProgressCards() {
   )
 }
 
-export function BurndownChart() {
-  const series = useQuery(api.progress.burndown, { days: 30 } as any)
-
+export function DailyCompletionsChart() {
+  const series = useQuery(api.progress.dailyCompletions, { days: 30 } as any)
+  const data = (series || []).map((d: any) => ({ label: d.date, value: d.completed }))
   return (
-    <Card className="@container/card">
-      <CardHeader>
-        <CardTitle>Burndown</CardTitle>
-        <CardDescription>
-          <span className="hidden @[540px]/card:block">Remaining modules over the last 30 days</span>
-          <span className="@[540px]/card:hidden">Last 30 days</span>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
-        <ChartContainer config={chartConfig} className="aspect-auto h-[250px] w-full">
-          <AreaChart data={series || []}>
-            <defs>
-              <linearGradient id="fillRemaining" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--color-remaining)" stopOpacity={0.9} />
-                <stop offset="95%" stopColor="var(--color-remaining)" stopOpacity={0.1} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey="date"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={32}
-            />
-            <ChartTooltip
-              cursor={false}
-              content={<ChartTooltipContent indicator="dot" />}
-            />
-            <Area dataKey="remaining" type="natural" fill="url(#fillRemaining)" stroke="var(--color-remaining)" />
-          </AreaChart>
-        </ChartContainer>
-      </CardContent>
-    </Card>
+    <MonochromeBarChart
+      data={data}
+      title="Daily Completions"
+      description="Last 30 days"
+    />
   )
 }
 
@@ -184,9 +145,9 @@ export function BurndownChart() {
 
 export default function StudentProgress() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-[calc(100vh-8rem)] flex-col gap-6 pb-6">
       <StudentProgressCards />
-      <BurndownChart />
+      <DailyCompletionsChart />
       {/* <ModuleChecklist /> */}
     </div>
   )

@@ -169,4 +169,18 @@ export default defineSchema({
   })
     .index("by_user_module", ["userId", "moduleId"]) 
     .index("by_user", ["userId"]),
+
+  // Event log for accurate burndown/velocity (completions & reopens)
+  user_progress_events: defineTable({
+    userId: v.string(),
+    moduleId: v.id("modules"),
+    kind: v.string(), // complete | reopen | percent (optional)
+    deltaCompleted: v.optional(v.number()), // +1 for complete, -1 for reopen
+    deltaPercent: v.optional(v.number()), // optional, not required for burndown
+    value: v.optional(v.number()), // new percent value when kind == "percent"
+    createdAt: v.number(),
+    dayKey: v.optional(v.string()), // YYYY-MM-DD for grouping
+  })
+    .index("by_user", ["userId"]) 
+    .index("by_user_module", ["userId", "moduleId"]),
 });

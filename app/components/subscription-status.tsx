@@ -85,7 +85,8 @@ export default function SubscriptionStatus() {
     );
   }
 
-  if (!subscription) {
+  // Show a loading state only while data is being fetched (undefined)
+  if (subscription === undefined || subscriptionStatus === undefined) {
     return (
       <Card>
         <CardHeader>
@@ -101,7 +102,8 @@ export default function SubscriptionStatus() {
     );
   }
 
-  if (!subscriptionStatus?.hasActiveSubscription) {
+  // After loading, treat a missing subscription (null) as no active subscription
+  if (subscription === null || !subscriptionStatus?.hasActiveSubscription) {
     return (
       <Card>
         <CardHeader>
@@ -110,11 +112,11 @@ export default function SubscriptionStatus() {
             You don't have an active subscription
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        {/* <CardContent>
           <Button asChild className="w-full">
             <span>View Plans</span>
           </Button>
-        </CardContent>
+        </CardContent> */}
       </Card>
     );
   }

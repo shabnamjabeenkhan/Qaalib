@@ -8,6 +8,10 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
+import { toast } from "sonner";
+import { useIsMobile } from "~/hooks/use-mobile";
+import { Loader2 } from "lucide-react";
+import { isValidPhoneNumber } from "libphonenumber-js";
 
 export default function Page() {
   const profile = useQuery(api.profiles.get, {} as any);
@@ -17,6 +21,14 @@ export default function Page() {
   const [pathway, setPathway] = useState("");
   const [phone, setPhone] = useState("");
   const [smsOptIn, setSmsOptIn] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const isMobile = useIsMobile();
+  const validPhone = phone.trim().length > 0 && isValidPhoneNumber(phone, "GB");
+
+  // If phone becomes invalid, ensure opt-in is turned off
+  useEffect(() => {
+    if (!validPhone && smsOptIn) setSmsOptIn(false);
+  }, [validPhone, smsOptIn]);
 
   useEffect(() => {
     if (profile) {
@@ -28,7 +40,24 @@ export default function Page() {
   }, [profile]);
 
   const onSave = async () => {
-    await saveProfile({ examBoard: examBoard || undefined, pathway: pathway || undefined, phone: phone || undefined, smsOptIn } as any);
+    setSaving(true);
+    try {
+      await saveProfile({
+        examBoard: examBoard || undefined,
+        pathway: pathway || undefined,
+        phone: phone || undefined,
+        smsOptIn,
+      } as any);
+      toast.success("Settings saved", {
+        position: isMobile ? "bottom-center" : "bottom-right",
+      });
+    } catch (err) {
+      toast.error("Failed to save settings", {
+        position: isMobile ? "bottom-center" : "bottom-right",
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -76,11 +105,19 @@ export default function Page() {
                       <Label>Parent phone number (optional)</Label>
                       <Input placeholder="+44 7700 900123" value={phone} onChange={(e) => setPhone(e.target.value)} />
                       <label className="flex items-center gap-2 text-sm mt-2">
-                        <input type="checkbox" checked={smsOptIn} onChange={(e) => setSmsOptIn(e.target.checked)} />
+                        <input type="checkbox" checked={smsOptIn} onChange={(e) => setSmsOptIn(e.target.checked)} disabled={!validPhone} />
                         Receive SMS updates
                       </label>
                     </div>
-                    <Button onClick={onSave}>Save changes</Button>
+                    <Button onClick={onSave} disabled={saving || (phone.trim() !== "" && !validPhone)}>
+                      {saving && <Loader2 className="animate-spin" />}
+                      {saving ? "Saving…" : "Save changes"}
+                    </Button>
+                    {phone.trim() !== "" && !validPhone && (
+                      <p className="text-destructive text-sm mt-2">
+                        Enter a valid phone number in international format (e.g. +44 7700 900123).
+                      </p>
+                    )}
                   </div>
                 )}
               </CardContent>

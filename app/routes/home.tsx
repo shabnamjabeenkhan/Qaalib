@@ -112,9 +112,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <Suspense fallback={<div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6"><FeatureSkeleton /><FeatureSkeleton /><FeatureSkeleton /></div>}>
         <CoreFeaturesSection />
       </Suspense>
-      <Suspense fallback={<ContentSkeleton />}>
-        <ConvexComparison />
-      </Suspense>
       <Suspense fallback={<div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6"><PricingSkeleton /><PricingSkeleton /></div>}>
         <Pricing loaderData={loaderData} />
       </Suspense>

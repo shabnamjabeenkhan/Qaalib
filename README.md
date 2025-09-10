@@ -1,4 +1,4 @@
-# Kaizen 改善
+# Qaalib
 
 A modern, production-ready SaaS starter template for building full-stack React applications using React Router v7, Convex, Clerk, Resend, and Polar.sh. Ready for Vercel deployment with built-in AI chat capabilities.
 
@@ -47,7 +47,7 @@ A modern, production-ready SaaS starter template for building full-stack React a
 
 **🔧 Flexible Configuration System** - Enable/disable features based on your needs!
 
-Kaizen includes a powerful configuration system that allows you to easily enable or disable major features:
+Qaalib includes a powerful configuration system that allows you to easily enable or disable major features:
 
 - **Authentication** (Clerk)
 - **Payments** (Polar.sh)
@@ -189,7 +189,7 @@ FRONTEND_URL=http://localhost:5173  # for development
 ```
 
 5. **Follow the detailed setup guide** based on your configuration:
-   - See `guides/testing-locally.md` for step-by-step instructions
+   - See `guides/running-locally.md` for step-by-step instructions
    - The guide will tell you which steps to skip based on your config
 
 6. Start the development server:
@@ -288,20 +288,48 @@ This project is licensed under the MIT License.
 
 ---
 
-**Stop rebuilding the same foundation over and over.** RSK eliminates months of integration work by providing a complete, production-ready SaaS template with authentication, payments, AI chat, and real-time data working seamlessly out of the box.
+**Stop rebuilding the same foundation over and over.** Qaalib eliminates months of integration work by providing a complete, production-ready SaaS template with authentication, payments, AI chat, and real-time data working seamlessly out of the box.
 
 Built with ❤️ using React Router v7, Convex, Clerk, Polar.sh, and OpenAI.
+
+## Qaalib MVP (Convex-only uploads)
+
+This MVP intentionally keeps uploads and playback entirely inside Convex File Storage for speed of delivery. Cloudflare Stream/R2 can be added later without changing the app’s core schema.
+
+- **Uploads**: Admin UI calls a Convex mutation that uses `storage.generateUploadUrl()`. The client uploads the binary directly to Convex. Metadata (including a `storageId`) is saved alongside your domain objects.
+- **Playback**: Route loaders resolve temporary URLs via `storage.getUrl(storageId)` and the UI renders an HTML5 `<video>` element or downloads/embeds PDFs/images.
+- **Resources**: PDFs/images live in Convex too and are listed per module.
+- **Preview/Gating**: Intro/preview modules remain visible to everyone; locked content shows a blur overlay and upgrade panel rather than redirecting.
+
+References:
+- `docs/mvp/architecture.md` – high-level data flow (Mermaid)
+- `docs/mvp/cloudflare-integration.md` – rationale and migration path post‑MVP
+- `docs/mvp/schema.md` – minimal storage fields (`storageId`) to enable Convex‑only binaries
+- `docs/mvp/progress-tracking.md` – schema/API/UI for progress tracking
+- `docs/mvp/cost-estimation.md` – rough order‑of‑magnitude costs
+
+### MVP Cost Summary
+
+- **Convex infra**: File storage, bandwidth, and function calls typically fit within Starter/Pro included tiers for a ~100–200 GB pilot with modest watch time; monitor usage and use preview gating to limit bandwidth.
+- **Payments (Polar)**: ~4% + £0.40 per successful transaction.
+- **SMS (optional)**: Approx UK ~£0.05, Somalia ~£0.27 per SMS; consider per‑user/month caps. Milestone SMS (e.g., 5 per completed module) can add up.
+- **Rule of thumb**: At MVP scale, costs are usually dominated by Polar fees and optional SMS. Convex costs are generally minimal unless traffic spikes.
 
 ## Architecture
 
 ### Key Routes
 - `/` - Homepage with pricing
-- `/pricing` - Dynamic pricing page
 - `/dashboard` - Protected user dashboard
 - `/dashboard/chat` - AI-powered chat interface
 - `/dashboard/settings` - User settings
+- `/dashboard/admin` - Admin tools (uploads, management)
+- `/videos` - Videos index (MVP)
+- `/videos/:slug` - Video details/playback (MVP)
 - `/success` - Subscription success page
-- `/api/webhooks/polar` - Polar.sh webhook handler
+- Convex HTTP endpoints (server):
+  - `/api/chat` (POST, OPTIONS) – streaming AI chat via Convex `httpAction`
+  - `/payments/webhook` (POST) – Polar webhook into Convex
+  - `/resend-webhook` (POST) – Resend webhook into Convex
 
 ### Key Components
 
@@ -315,7 +343,7 @@ Built with ❤️ using React Router v7, Convex, Clerk, Polar.sh, and OpenAI.
 - Secure checkout flow with redirect handling
 - Real-time subscription status updates
 - Customer portal for subscription management
-- Webhook handling for payment events
+- Webhook handling for payment events (Convex `/payments/webhook`)
 
 #### Error Reporting & Monitoring
 - **Convex Built-in Exception Reporting** - Automatic backend error tracking (Pro feature)
@@ -329,12 +357,18 @@ Built with ❤️ using React Router v7, Convex, Clerk, Polar.sh, and OpenAI.
 - User profile management
 - AI chat functionality
 - Subscription status display
+- Student progress metrics (MVP): overall %, velocity, remaining, ETA; burndown
 
 #### AI Chat Integration
 - OpenAI-powered conversations
 - Real-time message streaming
 - Chat history persistence
 - Responsive chat interface
+
+#### MVP Progress Tracking
+- Convex schema adds `user_module_progress` rows per user/module
+- Backend endpoints in `convex/progress.ts`: `list`, `toggleComplete`, `setPercent`, `overview`, `burndown`
+- UI components in `app/components/dashboard/student-progress.tsx` used on `routes/dashboard/index.tsx`
 
 ## Environment Variables
 

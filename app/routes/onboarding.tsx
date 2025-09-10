@@ -10,6 +10,8 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Separator } from "~/components/ui/separator";
+import { isValidPhoneNumber } from "libphonenumber-js";
+import NavigationLoader from "~/components/navigation-loader";
 
 const STEPS = ["Exam board", "Choose subject", "Parent SMS (optional)", "Done"] as const;
 
@@ -32,15 +34,44 @@ export default function Onboarding() {
   const [pathway, setPathway] = useState<string>("");
   const [phone, setPhone] = useState<string>("");
   const [smsOptIn, setSmsOptIn] = useState<boolean>(false);
+  const validPhone = phone.trim().length > 0 && isValidPhoneNumber(phone, "GB");
 
-  // Compute redirect after hooks/state are declared to avoid hooks-order issues
-  const redirectTo = !isSignedIn
-    ? "/sign-in"
-    : isAdmin
-    ? "/dashboard"
-    : profile && profile.pathway
-    ? "/dashboard"
-    : null;
+  useEffect(() => {
+    if (!validPhone && smsOptIn) setSmsOptIn(false);
+  }, [validPhone, smsOptIn]);
+
+  // Short-circuit render to avoid flashing the form while we determine the redirect
+  if (!isSignedIn) {
+    return (
+      <>
+        <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
+        <Navigate to="/sign-in" replace />
+      </>
+    );
+  }
+
+  if (isAdmin) {
+    return (
+      <>
+        <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
+        <Navigate to="/dashboard" replace />
+      </>
+    );
+  }
+
+  if (profile === undefined) {
+    // Loading profile; don't show the multi-step form yet
+    return <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>;
+  }
+
+  if (profile && profile.pathway) {
+    return (
+      <>
+        <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
+        <Navigate to="/dashboard" replace />
+      </>
+    );
+  }
 
   useEffect(() => {
     if (profile) {
@@ -56,10 +87,10 @@ export default function Onboarding() {
     if (step === 1) return pathway.trim().length > 0;
     if (step === 2) {
       if (!smsOptIn) return true; // optional
-      return /^[+]?\d[\d\s-]{7,}$/.test(phone.trim());
+      return validPhone;
     }
     return true;
-  }, [step, examBoard, pathway, phone, smsOptIn]);
+  }, [step, examBoard, pathway, phone, smsOptIn, validPhone]);
 
   const onNext = async () => {
     if (step < STEPS.length - 1) {
@@ -78,7 +109,6 @@ export default function Onboarding() {
   const onBack = () => setStep((s) => Math.max(0, s - 1));
 
   return (
-    redirectTo ? <Navigate to={redirectTo} replace /> :
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card className="w-full max-w-xl shadow-lg">
         <CardContent className="p-6">
@@ -157,7 +187,7 @@ export default function Onboarding() {
                         <Input id="phone" placeholder="+44 7700 900123" value={phone} onChange={(e) => setPhone(e.target.value)} />
                       </div>
                       <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={smsOptIn} onChange={(e) => setSmsOptIn(e.target.checked)} />
+                        <input type="checkbox" checked={smsOptIn} onChange={(e) => setSmsOptIn(e.target.checked)} disabled={!validPhone} />
                         I agree to receive SMS updates about student progress.
                       </label>
                     </div>
@@ -176,13 +206,20 @@ export default function Onboarding() {
             </AnimatePresence>
           </div>
 
-          <div className="mt-6 flex items-center justify-between">
-            <Button variant="ghost" onClick={onBack} disabled={step === 0}>
-              Back
-            </Button>
-            <Button onClick={onNext} disabled={!canNext}>
-              {step === STEPS.length - 1 ? "Finish" : "Continue"}
-            </Button>
+          <div className="mt-6">
+            <div className="flex items-center justify-between">
+              <Button variant="ghost" onClick={onBack} disabled={step === 0}>
+                Back
+              </Button>
+              <Button onClick={onNext} disabled={!canNext}>
+                {step === STEPS.length - 1 ? "Finish" : "Continue"}
+              </Button>
+            </div>
+            {step === 2 && phone.trim() !== "" && !validPhone && (
+              <p className="text-destructive text-sm mt-2">
+                Enter a valid phone number in international format (e.g. +44 7700 900123).
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
