@@ -40,6 +40,26 @@ export default function Onboarding() {
     if (!validPhone && smsOptIn) setSmsOptIn(false);
   }, [validPhone, smsOptIn]);
 
+  // Populate initial state from profile once it loads
+  useEffect(() => {
+    if (profile) {
+      if (profile.examBoard) setExamBoard(profile.examBoard);
+      if (profile.pathway) setPathway(profile.pathway);
+      if (profile.phone) setPhone(profile.phone);
+      if (profile.smsOptIn) setSmsOptIn(!!profile.smsOptIn);
+    }
+  }, [profile]);
+
+  const canNext = useMemo(() => {
+    if (step === 0) return examBoard.trim().length > 0;
+    if (step === 1) return pathway.trim().length > 0;
+    if (step === 2) {
+      if (!smsOptIn) return true; // optional
+      return validPhone;
+    }
+    return true;
+  }, [step, examBoard, pathway, phone, smsOptIn, validPhone]);
+
   // Short-circuit render to avoid flashing the form while we determine the redirect
   if (!isSignedIn) {
     return (
@@ -72,25 +92,6 @@ export default function Onboarding() {
       </>
     );
   }
-
-  useEffect(() => {
-    if (profile) {
-      if (profile.examBoard) setExamBoard(profile.examBoard);
-      if (profile.pathway) setPathway(profile.pathway);
-      if (profile.phone) setPhone(profile.phone);
-      if (profile.smsOptIn) setSmsOptIn(!!profile.smsOptIn);
-    }
-  }, [profile]);
-
-  const canNext = useMemo(() => {
-    if (step === 0) return examBoard.trim().length > 0;
-    if (step === 1) return pathway.trim().length > 0;
-    if (step === 2) {
-      if (!smsOptIn) return true; // optional
-      return validPhone;
-    }
-    return true;
-  }, [step, examBoard, pathway, phone, smsOptIn, validPhone]);
 
   const onNext = async () => {
     if (step < STEPS.length - 1) {

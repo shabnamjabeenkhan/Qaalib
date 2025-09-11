@@ -21,34 +21,80 @@ export default function AdminPage(_: Route.ComponentProps) {
   const createModule = useMutation(api.modules.createModule);
   const listModules = useQuery(api.modules.listModules, {} as any);
 
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
+  // Module creation form
+  const [moduleTitle, setModuleTitle] = useState("");
+  const [moduleSlug, setModuleSlug] = useState("");
+  // Video upload form
+  const [videoTitle, setVideoTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [moduleId, setModuleId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [etaSeconds, setEtaSeconds] = useState<number | null>(null);
 
   if (!isAdmin) {
     return <div className="p-6">Not authorized.</div>;
   }
 
+  function formatEta(seconds: number | null) {
+    if (seconds == null || !isFinite(seconds)) return "";
+    const s = Math.max(0, Math.round(seconds));
+    if (s < 60) return `${s}s left`;
+    const m = Math.floor(s / 60);
+    const rs = s % 60;
+    return `${m}m ${rs}s left`;
+  }
+
+  async function uploadWithProgress(url: string, f: File) {
+    return await new Promise<any>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.setRequestHeader("Content-Type", f.type);
+      const start = Date.now();
+      xhr.upload.onprogress = (evt) => {
+        const total = evt.lengthComputable ? evt.total : f.size;
+        const loaded = evt.loaded;
+        const pct = total ? (loaded / total) * 100 : 0;
+        const elapsed = (Date.now() - start) / 1000;
+        const speed = elapsed > 0 ? loaded / elapsed : 0; // bytes/sec
+        const remaining = Math.max(0, total - loaded);
+        const eta = speed > 0 ? remaining / speed : null;
+        setProgress(pct);
+        setEtaSeconds(eta);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch {
+            resolve({});
+          }
+        } else {
+          reject(new Error(`Upload failed: ${xhr.status} ${xhr.statusText}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Network error during upload"));
+      xhr.send(f);
+    });
+  }
+
   const handleSubmit: React.FormEventHandler<HTMLFormElement> = async (e) => {
     e.preventDefault();
     if (!file || !moduleId) return;
+    if (!videoTitle.trim()) return;
     setBusy(true);
+    setProgress(0);
+    setEtaSeconds(null);
     try {
-      const videoId = await createVideo({ slug, title, moduleId: moduleId as any });
+      const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+      const inferredSlug = slugify(videoTitle);
+      const videoId = await createVideo({ slug: inferredSlug, title: videoTitle, moduleId: moduleId as any });
       const url = await generateUploadUrl();
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      const json = await res.json();
+      const json = await uploadWithProgress(url, file);
       await attachAsset({ videoId, storageId: json.storageId });
       setFile(null);
-      setTitle("");
-      setSlug("");
+      setVideoTitle("");
       setToast("Video uploaded successfully");
     } finally {
       setBusy(false);
@@ -58,12 +104,12 @@ export default function AdminPage(_: Route.ComponentProps) {
 
   const handleCreateModule: React.FormEventHandler<HTMLFormElement> = async (e) => {
     e.preventDefault();
-    if (!title || !slug) return;
+    if (!moduleTitle || !moduleSlug) return;
     setBusy(true);
     try {
-      await createModule({ title, slug });
-      setTitle("");
-      setSlug("");
+      await createModule({ title: moduleTitle, slug: moduleSlug });
+      setModuleTitle("");
+      setModuleSlug("");
       setToast("Module created");
     } finally {
       setBusy(false);
@@ -87,8 +133,8 @@ export default function AdminPage(_: Route.ComponentProps) {
           <CardHeader className="pb-2"><CardTitle className="text-base">Create Module</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleCreateModule} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input className="border p-2 rounded" placeholder="Module title" value={title} onChange={(e) => setTitle(e.target.value)} />
-              <input className="border p-2 rounded" placeholder="Module slug" value={slug} onChange={(e) => setSlug(e.target.value)} />
+              <input className="border p-2 rounded" placeholder="Module title" value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} />
+              <input className="border p-2 rounded" placeholder="Module slug" value={moduleSlug} onChange={(e) => setModuleSlug(e.target.value)} />
               <button className="border px-3 py-2 rounded" type="submit" disabled={busy}>Create Module</button>
             </form>
           </CardContent>
@@ -127,10 +173,23 @@ export default function AdminPage(_: Route.ComponentProps) {
                 <option key={m._id} value={m._id}>{m.title}</option>
               ))}
             </select>
-            <input className="border p-2 rounded" placeholder="Video title" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <input className="border p-2 rounded" placeholder="Video slug" value={slug} onChange={(e) => setSlug(e.target.value)} />
+            <input className="border p-2 rounded" placeholder="Video title" value={videoTitle} onChange={(e) => setVideoTitle(e.target.value)} required />
             <input className="border p-2 rounded" type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            <button className="border px-3 py-2 rounded" type="submit" disabled={busy || !moduleId || !file}>Upload Video</button>
+            <button className="border px-3 py-2 rounded disabled:opacity-60" type="submit" disabled={busy || !moduleId || !file || !videoTitle.trim()}>
+              {busy ? (
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                  <span>Uploading {Math.round(progress)}% {formatEta(etaSeconds)}</span>
+                </span>
+              ) : (
+                "Upload Video"
+              )}
+            </button>
+            {busy && (
+              <div className="col-span-1 sm:col-span-2 h-2 w-full bg-gray-200 rounded overflow-hidden">
+                <div className="h-full bg-blue-600 transition-[width]" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
+              </div>
+            )}
           </form>
         </CardContent>
       </Card>

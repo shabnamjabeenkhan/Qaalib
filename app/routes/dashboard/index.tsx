@@ -50,8 +50,7 @@ function AdminInlineUploader() {
   const attachResource = useMutation(api.resources.attachResource);
   const createModule = useMutation(api.modules.createModule);
   const seedModules = useMutation(api.modules.seedPlaceholders);
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
+  const [videoTitle, setVideoTitle] = useState("");
   const [moduleId, setModuleId] = useState<string>("");
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -61,27 +60,100 @@ function AdminInlineUploader() {
   const [newModuleTitle, setNewModuleTitle] = useState("");
   const [newModuleSlug, setNewModuleSlug] = useState("");
 
+  // Video upload progress state
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [videoPercent, setVideoPercent] = useState(0);
+  const [videoEta, setVideoEta] = useState<number | null>(null);
+
+  // Resource upload progress state
+  const [isUploadingRes, setIsUploadingRes] = useState(false);
+  const [resPercent, setResPercent] = useState(0);
+  const [resEta, setResEta] = useState<number | null>(null);
+
+  function formatEta(seconds: number | null) {
+    if (seconds == null || !isFinite(seconds)) return "";
+    const s = Math.max(0, Math.round(seconds));
+    if (s < 60) return `${s}s left`;
+    const m = Math.floor(s / 60);
+    const rs = s % 60;
+    return `${m}m ${rs}s left`;
+  }
+
+  async function uploadWithProgress(url: string, fileToUpload: File, onProgress: (loaded: number, total: number, percent: number, etaSeconds: number | null) => void) {
+    return await new Promise<any>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.setRequestHeader("Content-Type", fileToUpload.type);
+      const start = Date.now();
+      xhr.upload.onprogress = (evt) => {
+        const total = evt.lengthComputable ? evt.total : fileToUpload.size;
+        const loaded = evt.loaded;
+        const percent = total ? (loaded / total) * 100 : 0;
+        const elapsed = (Date.now() - start) / 1000;
+        const speed = elapsed > 0 ? loaded / elapsed : 0; // bytes/sec
+        const remaining = Math.max(0, total - loaded);
+        const eta = speed > 0 ? remaining / speed : null;
+        onProgress(loaded, total, percent, eta);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch (e) {
+            resolve({});
+          }
+        } else {
+          reject(new Error(`Upload failed: ${xhr.status} ${xhr.statusText}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Network error during upload"));
+      xhr.send(fileToUpload);
+    });
+  }
+
   const handleSubmit: React.FormEventHandler<HTMLFormElement> = async (e) => {
     e.preventDefault();
     if (!file) return;
-    const videoId = await createVideo({ slug, title, moduleId: moduleId ? (moduleId as any) : undefined, previewUnlocked });
-    const url = await generateUploadUrl();
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file });
-    const json = await res.json();
-    await attachAsset({ videoId, storageId: json.storageId });
-    setTitle(""); setSlug(""); setFile(null);
-    alert("Uploaded");
+    if (!moduleId) { alert("Please select a module to attach the video to."); return; }
+    if (!videoTitle.trim()) { alert("Please enter a video title."); return; }
+    const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const inferredSlug = slugify(videoTitle);
+    setIsUploadingVideo(true);
+    setVideoPercent(0);
+    setVideoEta(null);
+    try {
+      const videoId = await createVideo({ slug: inferredSlug, title: videoTitle, moduleId: moduleId ? (moduleId as any) : undefined, previewUnlocked });
+      const url = await generateUploadUrl();
+      const json = await uploadWithProgress(url, file, (loaded, total, percent, eta) => {
+        setVideoPercent(percent);
+        setVideoEta(eta);
+      });
+      await attachAsset({ videoId, storageId: json.storageId });
+      setVideoTitle(""); setFile(null);
+      alert("Uploaded");
+    } finally {
+      setIsUploadingVideo(false);
+    }
   };
 
   const handleResourceSubmit: React.FormEventHandler<HTMLFormElement> = async (e) => {
     e.preventDefault();
     if (!resFile || !moduleId) return alert("Select a module and file");
-    const url = await resGenerateUploadUrl();
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": resFile.type }, body: resFile });
-    const json = await res.json();
-    await attachResource({ ownerType: "module", ownerId: moduleId as any, kind: resKind, title: resTitle || resFile.name, storageId: json.storageId, size: resFile.size });
-    setResFile(null); setResTitle("");
-    alert("Resource uploaded");
+    setIsUploadingRes(true);
+    setResPercent(0);
+    setResEta(null);
+    try {
+      const url = await resGenerateUploadUrl();
+      const json = await uploadWithProgress(url, resFile, (loaded, total, percent, eta) => {
+        setResPercent(percent);
+        setResEta(eta);
+      });
+      await attachResource({ ownerType: "module", ownerId: moduleId as any, kind: resKind, title: resTitle || resFile.name, storageId: json.storageId, size: resFile.size });
+      setResFile(null); setResTitle("");
+      alert("Resource uploaded");
+    } finally {
+      setIsUploadingRes(false);
+    }
   };
 
   const handleCreateModule: React.FormEventHandler<HTMLFormElement> = async (e) => {
@@ -96,8 +168,7 @@ function AdminInlineUploader() {
     <div className="border rounded p-4">
       <h2 className="font-semibold mb-2">Admin: Quick Upload</h2>
       <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-        <input className="border p-2" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input className="border p-2" placeholder="Slug" value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <input className="border p-2" placeholder="Title" value={videoTitle} onChange={(e) => setVideoTitle(e.target.value)} required />
         <div className="flex items-center gap-2">
           <label className="text-sm">Module:</label>
           <select className="border p-2" value={moduleId} onChange={(e) => setModuleId(e.target.value)}>
@@ -114,7 +185,26 @@ function AdminInlineUploader() {
           </label>
         </div>
         <input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        <button className="border px-3 py-2" type="submit">Create + Upload</button>
+        <button className="border px-3 py-2 disabled:opacity-60" type="submit" disabled={!file || !moduleId || !videoTitle.trim() || isUploadingVideo}>
+          {isUploadingVideo ? (
+            <span className="inline-flex items-center gap-2">
+              <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              <span>
+                Uploading {Math.round(videoPercent)}% {formatEta(videoEta)}
+              </span>
+            </span>
+          ) : (
+            "Create + Upload"
+          )}
+        </button>
+        {isUploadingVideo && (
+          <div className="h-2 w-full bg-gray-200 rounded overflow-hidden">
+            <div
+              className="h-full bg-blue-600 transition-[width]"
+              style={{ width: `${Math.min(100, Math.max(0, videoPercent))}%` }}
+            />
+          </div>
+        )}
       </form>
 
       <h3 className="font-semibold mt-6 mb-2">Upload Resource (PDF/Image) to Module</h3>
@@ -129,7 +219,26 @@ function AdminInlineUploader() {
           </select>
         </div>
         <input type="file" accept="application/pdf,image/*" onChange={(e) => setResFile(e.target.files?.[0] ?? null)} />
-        <button className="border px-3 py-2" type="submit">Upload Resource</button>
+        <button className="border px-3 py-2 disabled:opacity-60" type="submit" disabled={!resFile || !moduleId || isUploadingRes}>
+          {isUploadingRes ? (
+            <span className="inline-flex items-center gap-2">
+              <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              <span>
+                Uploading {Math.round(resPercent)}% {formatEta(resEta)}
+              </span>
+            </span>
+          ) : (
+            "Upload Resource"
+          )}
+        </button>
+        {isUploadingRes && (
+          <div className="h-2 w-full bg-gray-200 rounded overflow-hidden">
+            <div
+              className="h-full bg-blue-600 transition-[width]"
+              style={{ width: `${Math.min(100, Math.max(0, resPercent))}%` }}
+            />
+          </div>
+        )}
       </form>
 
       <h3 className="font-semibold mt-6 mb-2">Create Module</h3>
@@ -154,8 +263,19 @@ function MainLearningPanel() {
 
   // Single video per module: pick the module's video
   const videosForModule = useQuery(api.videos.listVideos, selectedModule ? { moduleId: selectedModule._id } as any : undefined as any);
-  const slug = requestedVideoSlug || (videosForModule && videosForModule[0]?.slug) || undefined;
-  const data = useQuery(api.videos.getVideoBySlug, slug ? { slug } : undefined as any);
+  // Choose an explicit slug:
+  // 1) honor ?video=... if provided
+  // 2) otherwise pick the most recent video that has a non-empty slug
+  const fallbackSlug = (() => {
+    const list = videosForModule ?? [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = (list[i]?.slug ?? "").trim();
+      if (s) return s;
+    }
+    return undefined as string | undefined;
+  })();
+  const slug = requestedVideoSlug || fallbackSlug;
+  const data = useQuery(api.videos.getVideoBySlug, slug !== undefined ? { slug } : undefined as any);
   const videoId = data?.video?._id;
   const vResources = useQuery(api.resources.listWithUrls as any, videoId ? { ownerType: "video", ownerId: videoId } as any : undefined);
 

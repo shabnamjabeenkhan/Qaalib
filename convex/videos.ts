@@ -24,6 +24,26 @@ export const createVideo = mutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
+    // Enforce single video per module: upsert by moduleId when provided
+    if (args.moduleId) {
+      const existing = await ctx.db
+        .query("videos")
+        .withIndex("by_module", (q) => q.eq("moduleId", args.moduleId!))
+        .first();
+      if (existing) {
+        await ctx.db.patch(existing._id, {
+          slug: args.slug,
+          title: args.title,
+          description: args.description,
+          durationSec: args.durationSec,
+          previewUnlocked: args.previewUnlocked ?? existing.previewUnlocked,
+          order: args.order ?? existing.order,
+          updatedAt: now,
+        });
+        return existing._id;
+      }
+    }
+
     const videoId = await ctx.db.insert("videos", {
       slug: args.slug,
       title: args.title,
@@ -49,6 +69,23 @@ export const attachAsset = mutation({
     bytes: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    // Replace any existing assets for this video (single-master policy)
+    const existingAssets = await ctx.db
+      .query("video_assets")
+      .withIndex("by_video", (q) => q.eq("videoId", args.videoId))
+      .collect();
+    for (const asset of existingAssets) {
+      // Best-effort cleanup of old storage blobs
+      try {
+        if (asset.provider === "convex" && asset.storageId) {
+          await ctx.storage.delete(asset.storageId);
+        }
+      } catch (e) {
+        // ignore cleanup failures
+      }
+      await ctx.db.delete(asset._id);
+    }
+
     const id = await ctx.db.insert("video_assets", {
       videoId: args.videoId,
       provider: "convex",
@@ -82,7 +119,8 @@ export const listVideos = query({
 export const getVideoBySlug = query({
   args: { slug: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    if (!args.slug) return null;
+    // Allow empty string slugs to support older data; only treat undefined as "not provided"
+    if (args.slug === undefined) return null;
     const slug = args.slug as string;
     const video = await ctx.db
       .query("videos")
