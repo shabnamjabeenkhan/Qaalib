@@ -5,7 +5,9 @@ import React, { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "~/components/ui/button";
 import ThemeToggle from "~/components/ui/theme-toggle";
+import LanguageToggle from "~/components/ui/language-toggle";
 import { cn } from "~/lib/utils";
+import { useI18n } from "~/lib/i18n";
 import { config, isFeatureEnabled } from "../../../config";
 
 const getMenuItems = () => {
@@ -104,7 +106,8 @@ export const Navbar = ({
         ? "/admin"
         : "/dashboard";
 
-  const dashboardText = "Dashboard";
+  const { t } = useI18n();
+  const dashboardText = t("dashboard");
 
   return (
     <header>
@@ -132,7 +135,7 @@ export const Navbar = ({
                 prefetch="viewport"
               >
                 {/* <img src="/kaizen-no-bg.png" alt="Qaalib Logo" className="w-18 h-18" /> */}
-                Qaalib
+                {t("brand.name")}
               </Link>
 
               <button
@@ -153,7 +156,7 @@ export const Navbar = ({
                       onClick={() => handleNavClick(item.href)}
                       className="hover:cursor-pointer text-muted-foreground flex items-center h-8 duration-150 transition-colors"
                     >
-                      <span>{item.name}</span>
+                      <span>{item.href === "#pricing" ? t("pricing") : item.name}</span>
                     </div>
                   </li>
                 ))}
@@ -169,7 +172,7 @@ export const Navbar = ({
                         onClick={() => handleNavClick(item.href)}
                         className="text-muted-foreground hover:cursor-pointer  block duration-150 transition-colors w-full text-left"
                       >
-                        <span>{item.name}</span>
+                        <span>{item.href === "#pricing" ? t("pricing") : item.name}</span>
                       </button>
                     </li>
                   ))}
@@ -193,6 +196,7 @@ export const Navbar = ({
                         )}
                       </Link>
                     </Button>
+                    <LanguageToggle size="sm" showLabelOn="never" />
                     <ThemeToggle size="sm" showLabelOn="never" />
                     <UserButton appearance={{ elements: { avatarBox: "h-8 w-8" } }} />
                   </div>
@@ -204,7 +208,7 @@ export const Navbar = ({
                       size="sm"
                     >
                       <Link to="/sign-in" prefetch="viewport">
-                        <span>Login</span>
+                        <span>{t("login")}</span>
                       </Link>
                     </Button>
                     <Button
@@ -212,9 +216,10 @@ export const Navbar = ({
                       size="sm"
                     >
                       <Link to="/sign-up" prefetch="viewport">
-                        <span>Sign Up</span>
+                        <span>{t("signup")}</span>
                       </Link>
                     </Button>
+                    <LanguageToggle size="sm" showLabelOn="never" />
                     <ThemeToggle size="sm" showLabelOn="never" />
                   </>
                 ) : (

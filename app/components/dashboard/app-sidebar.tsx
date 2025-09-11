@@ -1,3 +1,4 @@
+"use client";
 import { IconDashboard, IconSettings, IconMessageCircle } from "@tabler/icons-react";
 import { IconTool } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router";
@@ -20,22 +21,16 @@ import {
 import { useMutation as useConvexMutation, useQuery as useConvexQuery } from "convex/react";
 import { api as convexApi } from "../../../convex/_generated/api";
 import { Skeleton } from "~/components/ui/skeleton";
+import { useI18n } from "~/lib/i18n";
 
-const data = {
-  navSecondary: [
-    {
-      title: "Settings",
-      url: "/dashboard/settings",
-      icon: IconSettings,
-    },
-  ],
-};
+// items now computed inside component for i18n
 
 export function AppSidebar({
   variant,
 }: {
   variant: "sidebar" | "floating" | "inset";
 }) {
+  const { t } = useI18n();
   const location = useLocation();
   const { user, isLoaded, isSignedIn } = useUser();
   const modules = useQuery(api.modules.listModules, {} as any);
@@ -63,7 +58,7 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <Link to="/" prefetch="viewport" className="block pl-3 pr-2">
-              <span className="text-sm font-semibold tracking-wide">Qaalib</span>
+              <span className="text-sm font-semibold tracking-wide">{t("brand.name")}</span>
             </Link>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -74,7 +69,7 @@ export function AppSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton asChild className="text-sm">
                 <Link to="/dashboard" prefetch="viewport">
-                  <span className="inline-flex items-center gap-2"><IconDashboard size={14} /> Dashboard</span>
+                  <span className="inline-flex items-center gap-2"><IconDashboard size={14} /> {t("sidebar.dashboard")}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -85,13 +80,13 @@ export function AppSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton asChild className="text-sm">
                 <Link to="/admin" prefetch="viewport">
-                  <span className="inline-flex items-center gap-2"><IconTool size={14} /> Admin Panel</span>
+                  <span className="inline-flex items-center gap-2"><IconTool size={14} /> {t("sidebar.adminPanel")}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         )}
-        <div className="pl-3 pr-2 py-3 text-xs font-semibold uppercase text-muted-foreground">Modules</div>
+        <div className="pl-3 pr-2 py-3 text-xs font-semibold uppercase text-muted-foreground">{t("sidebar.modules")}</div>
         <SidebarMenu>
           {modules === undefined && (
             Array.from({ length: 10 }).map((_, i) => (
@@ -142,7 +137,7 @@ export function AppSidebar({
                     }}
                     className="h-4 w-4 accent-green-600 disabled:opacity-60"
                     disabled={isPending}
-                    aria-label={isCompleted ? "Mark as incomplete" : "Mark as complete"}
+                    aria-label={isCompleted ? t("sidebar.markIncomplete") : t("sidebar.markComplete")}
                     aria-busy={isPending}
                   />
                   <SidebarMenuButton
@@ -165,7 +160,7 @@ export function AppSidebar({
             );
           })}
         </SidebarMenu>
-        <NavSecondary items={data.navSecondary} className="mt-auto" />
+        <NavSecondary items={[{ title: t("settings"), url: "/dashboard/settings", icon: IconSettings }]} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>{isLoaded && isSignedIn && user && <NavUser user={user} />}</SidebarFooter>
     </Sidebar>

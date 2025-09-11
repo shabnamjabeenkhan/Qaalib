@@ -18,6 +18,8 @@ import { config, initializeConfig, isFeatureEnabled, isServiceEnabled } from "..
 import { Toaster } from "sonner";
 import { UserSync } from "~/components/dashboard/user-sync";
 import NavigationLoader from "~/components/navigation-loader";
+import MathBackground from "~/components/homepage/math-background";
+import { I18nProvider } from "~/lib/i18n";
 
 // Defer configuration initialization
 let configInitialized = false;
@@ -74,6 +76,18 @@ export const links: Route.LinksFunction = () => [
     media: "print",
     onLoad: "this.media='all'",
   },
+  // Handwritten font for math background (Kalam)
+  {
+    rel: "preload",
+    href: "https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&display=swap",
+    as: "style",
+  },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&display=swap",
+    media: "print",
+    onLoad: "this.media='all'",
+  },
   
   // Preload critical images with proper types
   {
@@ -111,7 +125,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <Analytics />
           <NavigationLoader />
-          {children}
+          <I18nProvider>
+            {children}
+          </I18nProvider>
           <Toaster />
           <ScrollRestoration />
           <Scripts />
@@ -138,7 +154,10 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
         {/* Ensure user is upserted on any page after sign-in (including home) */}
         <UserSync />
-        <Outlet />
+        <div className="relative min-h-screen">
+          <MathBackground density={0.0012} />
+          <Outlet />
+        </div>
       </ConvexProviderWithClerk>
     </ClerkProvider>
   );
@@ -152,7 +171,10 @@ export default function App({ loaderData }: Route.ComponentProps) {
         signUpFallbackRedirectUrl="/post-signup"
         signInFallbackRedirectUrl="/"
       >
-        <Outlet />
+        <div className="relative min-h-screen">
+          <MathBackground density={0.0012} />
+          <Outlet />
+        </div>
       </ClerkProvider>
     );
   }
@@ -161,13 +183,21 @@ export default function App({ loaderData }: Route.ComponentProps) {
   if (!authEnabled && convexEnabled && convexClient) {
     return (
       <ConvexProvider client={convexClient}>
-        <Outlet />
+        <div className="relative min-h-screen">
+          <MathBackground density={0.0012} />
+          <Outlet />
+        </div>
       </ConvexProvider>
     );
   }
 
   // Case 4: Neither auth nor convex enabled
-  return <Outlet />;
+  return (
+    <div className="relative min-h-screen">
+      <MathBackground density={0.0012} />
+      <Outlet />
+    </div>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

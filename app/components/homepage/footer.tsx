@@ -1,6 +1,8 @@
 import { Link } from "react-router";
+import { useI18n } from "~/lib/i18n";
 
 export default function FooterSection() {
+  const { t } = useI18n();
   return (
     <footer className="py-16 md:py-32">
       <div className="mx-auto max-w-5xl px-6">
@@ -27,8 +29,7 @@ export default function FooterSection() {
           </Link>
         </div>
         <span className="text-muted-foreground block text-center text-sm">
-          {" "}
-          © {new Date().getFullYear()} Qaalib, All rights reserved
+          {t("footer.copyright").replace("{year}", String(new Date().getFullYear()))}
         </span>
       </div>
     </footer>

@@ -6,17 +6,17 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 import { isFeatureEnabled, config } from "../../../config";
+import { useI18n } from "~/lib/i18n";
 
 export default function Chat() {
+  const { t } = useI18n();
   // Early return if chat is not enabled
   if (!config.ui.showChat || !isFeatureEnabled('convex')) {
     return (
       <div className="flex flex-col w-full py-24 justify-center items-center">
         <div className="text-center space-y-4">
-          <h2 className="text-2xl font-semibold">Chat Not Available</h2>
-          <p className="text-muted-foreground">
-            Chat functionality is currently disabled or requires backend services.
-          </p>
+          <h2 className="text-2xl font-semibold">{t("chat.na.title")}</h2>
+          <p className="text-muted-foreground">{t("chat.na.body")}</p>
         </div>
       </div>
     );
@@ -32,10 +32,8 @@ export default function Chat() {
     return (
       <div className="flex flex-col w-full py-24 justify-center items-center">
         <div className="text-center space-y-4">
-          <h2 className="text-2xl font-semibold">Chat Configuration Error</h2>
-          <p className="text-muted-foreground">
-            Chat functionality requires proper backend configuration.
-          </p>
+          <h2 className="text-2xl font-semibold">{t("chat.cfgErr.title")}</h2>
+          <p className="text-muted-foreground">{t("chat.cfgErr.body")}</p>
         </div>
       </div>
     );
@@ -93,12 +91,12 @@ export default function Chat() {
           <Input
             className="w-full border-0 shadow-none !ring-transparent "
             value={input}
-            placeholder="Say something..."
+            placeholder={t("chat.placeholder")}
             onChange={handleInputChange}
           />
           <div className="flex justify-end gap-3 items-center w-full">
             <Button size="sm" className="text-xs">
-              Send
+              {t("chat.send")}
             </Button>
           </div>
         </div>

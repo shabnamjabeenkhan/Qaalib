@@ -13,8 +13,10 @@ import {
 } from "~/components/ui/card";
 import { api } from "../../../convex/_generated/api";
 import { isFeatureEnabled, config } from "../../../config";
+import { useI18n } from "~/lib/i18n";
 
 export default function Pricing({ loaderData }: { loaderData: any }) {
+  const { t } = useI18n();
   // Early return if payments are not enabled
   if (!isFeatureEnabled('payments') || !config.ui.showPricing) {
     return null;
@@ -70,16 +72,45 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
     }
   };
 
+  function benefitsForPlan(allPlans: any[], currentPlan: any) {
+    const price = currentPlan.prices?.[0] || {};
+    const interval = (price.interval || "month").toString();
+    const base: string[] = [
+      t("pricing.benefit.1"),
+      t("pricing.benefit.2"),
+      t("pricing.benefit.3"),
+      t("pricing.benefit.4"),
+      t("pricing.benefit.5"),
+    ];
+    if (interval === "year") {
+      const monthly = allPlans.find((p: any) => (p.prices?.[0]?.interval || "") === "month");
+      const monthlyAmount = monthly?.prices?.[0]?.amount;
+      const yearlyAmount = price.amount;
+      const saveLabel = typeof monthlyAmount === "number" && typeof yearlyAmount === "number"
+        ? (() => {
+            const est = monthlyAmount * 12 - yearlyAmount;
+            if (est > 0) return t("pricing.bestValueSave").replace("${amount}", (est / 100).toFixed(0));
+            return t("pricing.bestValueAnnual");
+          })()
+        : t("pricing.bestValueAnnual");
+      return [
+        ...base,
+        "Priority content requests (topics/past papers)",
+        saveLabel,
+      ];
+    }
+    return base;
+  }
+
   return (
     <section id="pricing" className="py-16 md:py-32">
       <div className="mx-auto max-w-6xl px-6">
         <div className="mx-auto max-w-2xl space-y-6 text-center">
           <h1 className="text-center text-4xl font-semibold lg:text-5xl">
-            Pricing that Scales with You
+            {t("pricing.title")}
           </h1>
           <p>
-            Choose the plan that fits your needs. All plans include full access
-            to our platform.
+            {t("pricing.subtitle")}
           </p>
         </div>
 
@@ -87,13 +118,23 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
           <div className="mt-8 flex items-center justify-center">
             <div className="flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Loading plans...</span>
+              <span>{t("pricing.loading")}</span>
             </div>
             {error && <p className="text-red-500 mt-4 text-center">{error}</p>}
           </div>
         ) : (
-          <div className="mt-8 grid gap-6 md:mt-20 md:grid-cols-3 place-items-center justify-center">
-            {loaderData.plans.items
+          (() => {
+            const plans = loaderData.plans.items as any[];
+            const count = plans.length as number;
+            const cols =
+              count <= 1
+                ? "grid-cols-1"
+                : count === 2
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
+            return (
+            <div className={`mt-8 grid gap-6 md:mt-20 ${cols} justify-items-center w-fit mx-auto`}>
+            {plans
               .sort((a: any, b: any) => {
                 const priceComparison = a.prices[0].amount - b.prices[0].amount;
                 return priceComparison !== 0
@@ -119,12 +160,12 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
                   >
                     {isPopular && !isCurrentPlan && (
                       <span className="bg-primary text-primary-foreground absolute inset-x-0 -top-3 mx-auto flex h-6 w-fit items-center rounded-full px-3 py-1 text-xs font-medium">
-                        Popular
+                        {t("pricing.popular")}
                       </span>
                     )}
                     {isCurrentPlan && (
                       <span className="bg-green-500 text-white absolute inset-x-0 -top-3 mx-auto flex h-6 w-fit items-center rounded-full px-3 py-1 text-xs font-medium">
-                        Current Plan
+                        {t("pricing.currentPlan")}
                       </span>
                     )}
 
@@ -155,10 +196,10 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
                         {loadingPriceId === price.id ? (
                           <>
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Setting up checkout...
+                            {t("pricing.settingUpCheckout")}
                           </>
                         ) : isCurrentPlan ? (
-                          "✓ Current Plan"
+                          t("pricing.currentPlanCheck")
                         ) : userSubscription?.status === "active" ? (
                           (() => {
                             const currentAmount = userSubscription.amount || 0;
@@ -175,11 +216,11 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
                                 100
                               ).toFixed(0)}/mo)`;
                             } else {
-                              return "Manage Plan";
+                              return t("pricing.managePlan");
                             }
                           })()
                         ) : (
-                          "Get Started"
+                          t("pricing.getStarted")
                         )}
                       </Button>
                     </CardHeader>
@@ -188,30 +229,20 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
                       <hr className="border-dashed" />
 
                       <ul className="list-outside space-y-3 text-sm">
-                        <li className="flex items-center gap-2">
-                          <Check className="size-3" />
-                          All features included
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="size-3" />
-                          Priority support
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="size-3" />
-                          Cancel anytime
-                        </li>
-                        {plan.isRecurring && (
-                          <li className="flex items-center gap-2">
+                        {benefitsForPlan(plans, plan).map((b) => (
+                          <li key={b} className="flex items-center gap-2">
                             <Check className="size-3" />
-                            Recurring billing
+                            {b}
                           </li>
-                        )}
+                        ))}
                       </ul>
                     </CardContent>
                   </Card>
                 );
               })}
-          </div>
+            </div>
+            );
+          })()
         )}
 
         {error && (
@@ -225,10 +256,7 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
             (plan: any) => plan.prices[0].id === userSubscription.polarPriceId
           ) && (
             <div className="mt-8 p-4 bg-amber-50 border border-amber-200 rounded-md max-w-md mx-auto">
-              <p className="text-amber-800 text-center text-sm">
-                You have an active subscription that's not shown above. Contact
-                support for assistance.
-              </p>
+              <p className="text-amber-800 text-center text-sm">{t("pricing.userHasOther")}</p>
             </div>
           )}
       </div>

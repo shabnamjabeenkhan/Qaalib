@@ -1,21 +1,24 @@
+"use client";
 import { Navbar } from "./navbar";
 import { HeroVideoDialog } from "~/components/ui/hero-video-dialog";
+import { useI18n } from "~/lib/i18n";
 
 export default function HeroSection({
   loaderData,
 }: {
   loaderData?: { isSignedIn: boolean; hasActiveSubscription: boolean };
 }) {
+  const { t } = useI18n();
   return (
     <section id="hero">
       <Navbar loaderData={loaderData} />
       <div className="bg-muted dark:bg-background py-24 md:py-32">
         <div className="mx-auto max-w-3xl px-6 text-center space-y-6">
           <h1 className="text-balance text-4xl font-semibold md:text-5xl">
-            Bilingual GCSE/IGCSE Maths that actually clicks
+            {t("hero.title")}
           </h1>
           <p className="text-muted-foreground text-lg md:text-xl">
-            Clear, exam-focused lessons explained in both English and Somali—so students truly understand and parents can follow along.
+            {t("hero.subtitle")}
           </p>
         </div>
 
@@ -24,7 +27,7 @@ export default function HeroSection({
             animationStyle="from-center"
             videoSrc="https://youtu.be/nUk47WSiS30?feature=shared"
             thumbnailSrc="/kaizen.png"
-            thumbnailAlt="How Qaalib works"
+            thumbnailAlt={t("hero.video.alt")}
           />
         </div>
       </div>

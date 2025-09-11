@@ -12,12 +12,14 @@ import Resend from "~/components/logos/Resend";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { Navbar } from "./navbar";
+import { useI18n } from "~/lib/i18n";
 
 export default function IntegrationsSection({
   loaderData,
 }: {
   loaderData?: { isSignedIn: boolean; hasActiveSubscription: boolean };
 }) {
+  const { t } = useI18n();
   return (
     <section id="hero">
       <Navbar loaderData={loaderData} />
@@ -77,10 +79,10 @@ export default function IntegrationsSection({
             </div>
             <div className="mx-auto mt-6 max-w-2xl space-y-6 text-center sm:mt-0 sm:text-left">
               <h2 className="text-balance text-3xl font-semibold md:text-4xl">
-                Qaalib
+                {t("brand.name")}
               </h2>
               <p className="text-muted-foreground text-3xl">
-                Bilingual Video-based GCSE/IGCSE Maths Tutoring, built for Somali learners.
+                {t("content.title")}
               </p>
 
               <div className="flex gap-2 justify-center sm:justify-start">

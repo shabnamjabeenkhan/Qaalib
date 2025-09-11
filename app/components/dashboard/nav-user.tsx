@@ -32,8 +32,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useAction } from "convex/react";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useState } from "react";
+import { useI18n } from "~/lib/i18n";
 
 export function NavUser({ user }: any) {
+  const { t } = useI18n();
   const { isMobile } = useSidebar();
   const userFullName = user.firstName + " " + user.lastName;
   const userEmail = user.emailAddresses[0].emailAddress;
@@ -61,11 +63,11 @@ export function NavUser({ user }: any) {
     if (!hasActive) return null;
 
     const interval = (subscription?.interval || "").replace("_", " ");
-    const intervalShort = interval === "month" ? "mo" : interval === "year" ? "yr" : interval;
+    const intervalShort = interval === "month" ? t("monthShort") : interval === "year" ? t("yearShort") : interval;
     const currency = subscription?.currency?.toUpperCase();
     const symbol = currency === "USD" ? "$" : "";
     const amount = typeof subscription?.amount === "number" ? (subscription.amount / 100).toFixed(0) : undefined;
-    const label = amount ? `${symbol}${amount}${intervalShort ? "/" + intervalShort : ""}` : "Active";
+    const label = amount ? `${symbol}${amount}${intervalShort ? "/" + intervalShort : ""}` : t("active");
     return (
       <div className="mb-2">
         <Badge variant="outline" className="rounded-full px-2 py-0.5 text-xs">
@@ -101,7 +103,7 @@ export function NavUser({ user }: any) {
               }
             }}
           >
-            Upgrade Plan
+            {t("upgradePlan")}
           </Button>
         </div>
         {/* Dialog rendered globally outside conditional below */}
@@ -161,17 +163,17 @@ export function NavUser({ user }: any) {
             <DropdownMenuGroup>
               <DropdownMenuItem>
                 <IconUserCircle />
-                Account
+                {t("account")}
               </DropdownMenuItem>
               <DropdownMenuItem>
                 <SettingsIcon />
-                Settings
+                {t("settings")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => signOut({ redirectUrl: "/" })}>
               <IconLogout />
-              Sign Out
+              {t("signout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -179,9 +181,9 @@ export function NavUser({ user }: any) {
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Choose your plan</DialogTitle>
+              <DialogTitle>{t("chooseYourPlan")}</DialogTitle>
               <DialogDescription>
-                Support your learning and unlock all modules.
+                {t("supportYourLearning")}
               </DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 gap-4">
@@ -220,7 +222,7 @@ export function NavUser({ user }: any) {
                         const amount = (price.amount / 100).toFixed(0);
                         const currency = (price.currency || "USD").toUpperCase();
                         const symbol = currency === "USD" ? "$" : currency === "GBP" ? "£" : "";
-                        const interval = price.interval === "month" ? "mo" : price.interval === "year" ? "yr" : price.interval;
+                        const interval = price.interval === "month" ? t("monthShort") : price.interval === "year" ? t("yearShort") : price.interval;
                         return (
                           <div key={price.id} className="flex items-center gap-2">
                             <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">
@@ -242,9 +244,9 @@ export function NavUser({ user }: any) {
                               }}
                             >
                               {pendingPriceId === price.id ? (
-                                <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Redirecting…</span>
+                                <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> {t("redirecting")}</span>
                               ) : (
-                                <>Purchase</>
+                                <>{t("purchase")}</>
                               )}
                             </Button>
                           </div>

@@ -1,42 +1,19 @@
 import { FaqSection } from "~/components/ui/faq-section";
-
-const FAQ_ITEMS = [
-  {
-    question: "What ages is Qaalib for?",
-    answer:
-      "Primarily GCSE/IGCSE Maths learners (roughly 12–16). Lessons are structured from foundations to higher-tier topics.",
-  },
-  {
-    question: "Is the teaching bilingual?",
-    answer:
-      "Yes. Every concept is explained in both English and Somali so students fully understand, and parents can follow progress.",
-  },
-  {
-    question: "How do subscriptions and refunds work?",
-    answer:
-      "Monthly subscription with cancel-anytime. If you experience a billing issue, contact support within 7 days for help.",
-  },
-  {
-    question: "How will parents get notified about progress?",
-    answer:
-      "Parents can receive email updates about completed lessons and quiz results. SMS/WhatsApp alerts are coming soon.",
-  },
-  {
-    question: "What’s included in the plan?",
-    answer:
-      "All lessons, worked examples, topic quizzes, and ongoing updates. No hidden fees.",
-  },
-  {
-    question: "Can I use it on mobile?",
-    answer:
-      "Yes. Qaalib works on phones, tablets, and desktops.",
-  },
-];
+import { useI18n } from "~/lib/i18n";
 
 export default function FAQ() {
+  const { t } = useI18n();
+  const FAQ_ITEMS = [
+    { question: t("faq.q1"), answer: t("faq.a1") },
+    { question: t("faq.q2"), answer: t("faq.a2") },
+    { question: t("faq.q3"), answer: t("faq.a3") },
+    { question: t("faq.q4"), answer: t("faq.a4") },
+    { question: t("faq.q5"), answer: t("faq.a5") },
+    { question: t("faq.q6"), answer: t("faq.a6") },
+  ];
   return (
     <FaqSection
-      title="Frequently Asked Questions"
+      title={t("faq.title")}
       items={FAQ_ITEMS}
     />
   );

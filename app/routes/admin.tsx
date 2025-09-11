@@ -3,6 +3,8 @@ import { useUser, UserButton } from "@clerk/react-router";
 import { Link } from "react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ThemeToggle } from "~/components/ui/theme-toggle";
+import LanguageToggle from "~/components/ui/language-toggle";
+import { useI18n } from "~/lib/i18n";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -116,11 +118,13 @@ function ModulesSortableList({ modules, selectedId, onSelect, onReorder, onDelet
 }
 
 function Header({ user }: { user: any }) {
+  const { t } = useI18n();
   return (
     <header className="sticky top-0 z-10 border-b bg-background">
       <div className="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3 justify-between">
-        <div className="font-semibold">Admin</div>
+        <div className="font-semibold">{t("admin")}</div>
         <div className="flex items-center gap-2">
+          <LanguageToggle size="sm" showLabelOn="never" />
           <ThemeToggle size="sm" showLabelOn="never" />
           <UserButton afterSignOutUrl="/" appearance={{ elements: { avatarBox: "h-8 w-8" } }} />
         </div>

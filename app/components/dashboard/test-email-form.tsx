@@ -14,8 +14,10 @@ import {
 import { Mail, Send, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../../convex/_generated/api";
+import { useI18n } from "~/lib/i18n";
 
 export function TestEmailForm() {
+  const { t } = useI18n();
   const [toEmail, setToEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -27,14 +29,14 @@ export function TestEmailForm() {
     e.preventDefault();
     
     if (!toEmail) {
-      toast.error("Please enter an email address");
+      toast.error(t("email.enterEmail"));
       return;
     }
 
     // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(toEmail)) {
-      toast.error("Please enter a valid email address");
+      toast.error(t("email.enterValid"));
       return;
     }
 
@@ -47,7 +49,7 @@ export function TestEmailForm() {
       });
       
       if (result.success) {
-        toast.success(`${result.message} Check your inbox (and spam folder).`);
+        toast.success(t("email.sent"));
         // Reset form
         setToEmail("");
         setSubject("");
@@ -58,9 +60,9 @@ export function TestEmailForm() {
       
       // Handle specific Resend validation errors
       if (error instanceof Error && error.message.includes("You can only send testing emails")) {
-        toast.error("When using sandbox domain, you can only send to your Resend account email address. Please enter the email you used to sign up for Resend, or verify a custom domain.");
+        toast.error(t("email.sandboxOnly"));
       } else if (error instanceof Error && error.message.includes("domain not verified")) {
-        toast.error("Domain not verified. Either use 'onboarding@resend.dev' as sender email, or verify your custom domain in Resend dashboard.");
+        toast.error(t("email.domainNotVerified"));
       } else {
         toast.error(error instanceof Error ? error.message : "Failed to send test email");
       }
@@ -74,20 +76,20 @@ export function TestEmailForm() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Mail className="h-5 w-5" />
-          Test Email Functionality
+          {t("email.test.title")}
         </CardTitle>
         <CardDescription>
-          Send a test email to verify your email configuration is working correctly.
+          {t("email.test.desc")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="toEmail">To Email Address *</Label>
+            <Label htmlFor="toEmail">{t("email.to")}</Label>
             <Input
               id="toEmail"
               type="email"
-              placeholder="test@example.com"
+              placeholder={t("email.placeholder")}
               value={toEmail}
               onChange={(e) => setToEmail(e.target.value)}
               disabled={isLoading}
@@ -96,7 +98,7 @@ export function TestEmailForm() {
           </div>
           
           <div className="space-y-2">
-            <Label htmlFor="subject">Subject (Optional)</Label>
+            <Label htmlFor="subject">{t("email.subject")}</Label>
             <Input
               id="subject"
               type="text"
@@ -108,7 +110,7 @@ export function TestEmailForm() {
           </div>
           
           <div className="space-y-2">
-            <Label htmlFor="message">Message (Optional)</Label>
+            <Label htmlFor="message">{t("email.message")}</Label>
             <Textarea
               id="message"
               placeholder="Custom message for your test email..."
@@ -120,17 +122,7 @@ export function TestEmailForm() {
           </div>
           
           <Button type="submit" disabled={isLoading} className="w-full min-w-[160px]">
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Sending Test Email
-              </>
-            ) : (
-              <>
-                <Send className="mr-2 h-4 w-4" />
-                Send Test Email
-              </>
-            )}
+            {isLoading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("email.sending")}</>) : (<><Send className="mr-2 h-4 w-4" /> {t("email.send")}</>)}
           </Button>
         </form>
       </CardContent>

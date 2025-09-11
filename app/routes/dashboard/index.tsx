@@ -10,8 +10,10 @@ import { useQuery } from "convex/react";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
 import { BorderTrail } from "~/components/ui/border-trail";
+import { useI18n } from "~/lib/i18n";
 
 export default function Page() {
+  const { t } = useI18n();
   const emailEnabled = isFeatureEnabled('email') && isServiceEnabled('resend');
   const { user } = useUser();
   const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech";
@@ -255,6 +257,7 @@ function AdminInlineUploader() {
   );
 }
 function MainLearningPanel() {
+  const { t } = useI18n();
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : "");
   const requestedVideoSlug = params.get('video') || undefined;
   const moduleSlug = params.get('module') || undefined;
@@ -305,7 +308,7 @@ function MainLearningPanel() {
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between gap-4">
             <CardTitle className="text-base">
-              {selectedModule ? selectedModule.title : "Select a module from the sidebar"}
+              {selectedModule ? selectedModule.title : t("dash.selectModule")}
             </CardTitle>
             {selectedModule && (
               <label className="inline-flex items-center gap-2 text-sm">
@@ -328,7 +331,7 @@ function MainLearningPanel() {
                     }
                   }}
                 />
-                <span>{isCompleted ? "Completed" : "Mark complete"}</span>
+                <span>{isCompleted ? t("dash.completed") : t("dash.markComplete")}</span>
               </label>
             )}
           </div>
@@ -342,7 +345,7 @@ function MainLearningPanel() {
             ) : data?.url ? (
               <video className="w-full h-full" src={data.url} controls poster={data.posterUrl ?? undefined} />
             ) : selectedModule ? (
-              <div className="p-6 text-sm text-muted-foreground">Video for this module isn’t available yet.</div>
+              <div className="p-6 text-sm text-muted-foreground">{t("dash.videoUnavailable")}</div>
             ) : (
               <div className="absolute inset-0">
                 <BorderTrail className="bg-primary/60" />
@@ -354,7 +357,7 @@ function MainLearningPanel() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="lg:col-span-2">
-          <CardHeader className="pb-2"><CardTitle className="text-base">Summary</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base">{t("dash.summary")}</CardTitle></CardHeader>
           <CardContent>
             {data === undefined ? (
               <div className="space-y-2">
@@ -369,7 +372,7 @@ function MainLearningPanel() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Notes</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base">{t("dash.notes")}</CardTitle></CardHeader>
           <CardContent>
             {data === undefined ? (
               <div className="space-y-2">
@@ -384,7 +387,7 @@ function MainLearningPanel() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Resources</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base">{t("dash.resources")}</CardTitle></CardHeader>
           <CardContent>
             {vResources === undefined ? (
               <div className="space-y-2">
@@ -395,7 +398,7 @@ function MainLearningPanel() {
             ) : (
               <ul className="space-y-2">
                 {(vResources?.length ?? 0) === 0 && (
-                  <li className="text-sm text-muted-foreground">No resources</li>
+                  <li className="text-sm text-muted-foreground">{t("dash.noResources")}</li>
                 )}
                 {vResources?.map((r: any) => (
                   <li key={r._id}>

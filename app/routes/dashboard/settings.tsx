@@ -12,8 +12,10 @@ import { toast } from "sonner";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { Loader2 } from "lucide-react";
 import { isValidPhoneNumber } from "libphonenumber-js";
+import { useI18n } from "~/lib/i18n";
 
 export default function Page() {
+  const { t } = useI18n();
   const profile = useQuery(api.profiles.get, {} as any);
   const saveProfile = useMutation(api.profiles.upsertOnboarding);
 
@@ -49,10 +51,11 @@ export default function Page() {
         smsOptIn,
       } as any);
       toast.success("Settings saved", {
+        // i18n toast message
         position: isMobile ? "bottom-center" : "bottom-right",
       });
     } catch (err) {
-      toast.error("Failed to save settings", {
+      toast.error(t("settings.saveFailed"), {
         position: isMobile ? "bottom-center" : "bottom-right",
       });
     } finally {
@@ -69,7 +72,7 @@ export default function Page() {
           </div>
           <div className="px-4 lg:px-6">
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-base">Profile preferences</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-base">{t("settings.profile")}</CardTitle></CardHeader>
               <CardContent>
                 {profile === undefined ? (
                   <div className="space-y-2">
@@ -80,9 +83,9 @@ export default function Page() {
                 ) : (
                   <div className="space-y-4">
                     <div>
-                      <Label>Exam board</Label>
+                      <Label>{t("settings.examBoard")}</Label>
                       <select className="border p-2 rounded w-full" value={examBoard} onChange={(e) => setExamBoard(e.target.value)}>
-                        <option value="">Select…</option>
+                        <option value="">{t("settings.select")}</option>
                         <option value="aqa">AQA</option>
                         <option value="edexcel">Pearson Edexcel</option>
                         <option value="ocr">OCR</option>
@@ -92,9 +95,9 @@ export default function Page() {
                       </select>
                     </div>
                     <div>
-                      <Label>Subject</Label>
+                      <Label>{t("settings.subject")}</Label>
                       <select className="border p-2 rounded w-full" value={pathway} onChange={(e) => setPathway(e.target.value)}>
-                        <option value="">Select…</option>
+                        <option value="">{t("settings.select")}</option>
                         <option value="math-gcse">Maths (GCSE)</option>
                         <option value="biology-gcse">Biology (GCSE)</option>
                         <option value="physics-a-level">Physics (A-Level)</option>
@@ -102,21 +105,19 @@ export default function Page() {
                       </select>
                     </div>
                     <div>
-                      <Label>Parent phone number (optional)</Label>
+                      <Label>{t("settings.parentPhone")}</Label>
                       <Input placeholder="+44 7700 900123" value={phone} onChange={(e) => setPhone(e.target.value)} />
                       <label className="flex items-center gap-2 text-sm mt-2">
                         <input type="checkbox" checked={smsOptIn} onChange={(e) => setSmsOptIn(e.target.checked)} disabled={!validPhone} />
-                        Receive SMS updates
+                        {t("settings.sms")}
                       </label>
                     </div>
                     <Button onClick={onSave} disabled={saving || (phone.trim() !== "" && !validPhone)}>
                       {saving && <Loader2 className="animate-spin" />}
-                      {saving ? "Saving…" : "Save changes"}
+                      {saving ? t("settings.saving") : t("settings.saveChanges")}
                     </Button>
                     {phone.trim() !== "" && !validPhone && (
-                      <p className="text-destructive text-sm mt-2">
-                        Enter a valid phone number in international format (e.g. +44 7700 900123).
-                      </p>
+                      <p className="text-destructive text-sm mt-2">{t("settings.invalidPhone")}</p>
                     )}
                   </div>
                 )}

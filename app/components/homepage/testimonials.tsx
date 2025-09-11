@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { TestimonialsColumn } from "~/components/ui/testimonials-columns-1";
+import { useI18n } from "~/lib/i18n";
 
 const testimonials = [
   {
@@ -63,6 +64,7 @@ const secondColumn = testimonials.slice(3, 6);
 const thirdColumn = testimonials.slice(6, 9);
 
 export default function TestimonialsSection() {
+  const { t } = useI18n();
   return (
     <section id="testimonials" className="bg-background my-20 relative">
       <div className="container z-10 mx-auto px-6">
@@ -74,13 +76,13 @@ export default function TestimonialsSection() {
           className="flex flex-col items-center justify-center max-w-[540px] mx-auto"
         >
           <div className="flex justify-center">
-            <div className="border py-1 px-4 rounded-lg">Testimonials</div>
+            <div className="border py-1 px-4 rounded-lg">{t("testimonials.title")}</div>
           </div>
           <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold tracking-tighter mt-5">
-            What students and parents say
+            {t("testimonials.heading")}
           </h2>
           <p className="text-center mt-5 opacity-75">
-            Real stories from learners using Qaalib to prepare for GCSE/IGCSE Maths.
+            {t("testimonials.subtitle")}
           </p>
         </motion.div>
 
