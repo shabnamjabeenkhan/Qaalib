@@ -1,5 +1,5 @@
 "use client";
-import { UserButton } from "@clerk/react-router";
+import { UserButton, useUser } from "@clerk/react-router";
 import { Menu, X, Loader2, Lock } from "lucide-react";
 import React, { useCallback, useState } from "react";
 import { Link } from "react-router";
@@ -92,12 +92,17 @@ export const Navbar = ({
 
   // Simple computations don't need useMemo
   const authEnabled = isFeatureEnabled('auth') && config.ui.showAuth;
-  
+  const { user } = useUser();
+  const adminEmail = ((import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech").toLowerCase();
+  const email = (user?.primaryEmailAddress?.emailAddress || "").toLowerCase();
+
   const dashboardLink = !authEnabled
     ? "/dashboard"
     : !loaderData?.isSignedIn
       ? "/sign-up"
-      : "/admin";
+      : email === adminEmail
+        ? "/admin"
+        : "/dashboard";
 
   const dashboardText = "Dashboard";
 
