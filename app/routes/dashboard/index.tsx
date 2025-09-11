@@ -317,6 +317,21 @@ function MainLearningPanel() {
   const isLoadingVideo = slug !== undefined ? data === undefined : false;
   const videoId = data?.video?._id;
   const vResources = useQuery(api.resources.listWithUrls as any, videoId ? { ownerType: "video", ownerId: videoId } as any : undefined);
+  const mResources = useQuery(
+    api.resources.listWithUrls as any,
+    selectedModule ? ({ ownerType: "module", ownerId: selectedModule._id } as any) : (undefined as any)
+  );
+  const resources = useMemo(() => {
+    if (vResources === undefined || mResources === undefined) return undefined as any;
+    const list = [...(mResources || []), ...(vResources || [])];
+    // Stable sort by createdAt if available, else fallback by title
+    return list.sort((a: any, b: any) => {
+      const at = a.createdAt ?? 0;
+      const bt = b.createdAt ?? 0;
+      if (at !== bt) return at - bt;
+      return String(a.title || "").localeCompare(String(b.title || ""));
+    });
+  }, [mResources, vResources]);
   const studentNotes = useQuery(api.resources.getUserNotes as any, selectedModule ? ({ moduleId: selectedModule._id } as any) : undefined);
   const upsertNotes = useMutation(api.resources.upsertUserNotes as any);
   const { isSignedIn } = useAuth();
@@ -514,23 +529,30 @@ function MainLearningPanel() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">{t("dash.resources")}</CardTitle></CardHeader>
           <CardContent>
-            {vResources === undefined ? (
+            {resources === undefined ? (
               <div className="space-y-2">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-4 w-5/6" />
                 ))}
               </div>
             ) : (
-              <ul className="space-y-2">
-                {(vResources?.length ?? 0) === 0 && (
-                  <li className="text-sm text-muted-foreground">{t("dash.noResources")}</li>
+              <div className="space-y-3">
+                {(resources?.length ?? 0) === 0 && (
+                  <div className="text-sm text-muted-foreground">{t("dash.noResources")}</div>
                 )}
-                {vResources?.map((r: any) => (
-                  <li key={r._id}>
-                    <a className="text-blue-600 underline" href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
-                  </li>
+                {resources?.map((r: any) => (
+                  <div key={r._id} className="space-y-1">
+                    <div>
+                      <a className="text-blue-600 underline" href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
+                    </div>
+                    {r.kind === "pdf" && (
+                      <div className="w-full aspect-[210/297] border rounded overflow-hidden bg-white">
+                        <iframe title={r.title} src={`${r.url}#view=FitH`} className="w-full h-full" />
+                      </div>
+                    )}
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
           </CardContent>
         </Card>

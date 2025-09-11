@@ -75,14 +75,15 @@ export const updateResource = mutation({
 
 // User private notes per module
 export const getUserNotes = query({
-  args: { moduleId: v.id("modules") },
+  args: { moduleId: v.optional(v.id("modules")) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const userId = identity.subject;
+    if (!args.moduleId) return null;
     return await ctx.db
       .query("user_notes")
-      .withIndex("by_user_module", (q) => q.eq("userId", userId).eq("moduleId", args.moduleId))
+      .withIndex("by_user_module", (q) => q.eq("userId", userId).eq("moduleId", args.moduleId as any))
       .first();
   },
 });

@@ -167,7 +167,7 @@ export default function AdminStudents(_: Route.ComponentProps) {
                     <TableRow key={r.userId}>
                       <TableCell>
                         <div className="flex flex-col">
-                          <Link to={href("/dashboard/admin/students/:userId", { userId: r.userId })} className="font-medium leading-tight underline">
+                          <Link to={href("/admin/students/:userId", { userId: r.userId })} className="font-medium leading-tight underline">
                             {r.name || "Unknown"}
                           </Link>
                           <span className="text-xs text-muted-foreground">{r.email}</span>

@@ -38,7 +38,7 @@ export default function AdminStudentDetail({ params }: Route.ComponentProps) {
           <h1 className="text-xl font-semibold sm:text-2xl">Student Detail</h1>
           <div className="text-sm text-muted-foreground">{params.userId}</div>
         </div>
-        <Link to={href("/dashboard/admin/students") as any} className="text-sm underline">Back to list</Link>
+        <Link to={href("/admin/students") as any} className="text-sm underline">Back to list</Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

@@ -26,6 +26,8 @@ const routes: RouteConfig = [
 
   // Standalone Admin route (no dashboard layout/sidebar)
   route("admin", "routes/admin.tsx"),
+  route("admin/students", "routes/admin-students.tsx"),
+  route("admin/students/:userId", "routes/admin-student.$userId.tsx"),
   
   // Dashboard routes (always included)
   layout("routes/dashboard/layout.tsx", [

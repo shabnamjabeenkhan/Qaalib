@@ -78,6 +78,7 @@ export default defineSchema({
     subject: v.optional(v.string()),
     examBoard: v.optional(v.string()),
     tier: v.optional(v.string()),
+    previewUnlocked: v.optional(v.boolean()),
     createdAt: v.optional(v.number()),
   })
     .index("by_slug", ["slug"]),

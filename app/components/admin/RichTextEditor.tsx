@@ -30,7 +30,8 @@ export default function RichTextEditor({ value, onChange, placeholder, className
     editorProps: {
       attributes: {
         class: cn(
-          "prose prose-sm focus:outline-none max-w-none",
+          // Add a stable class so we can style TipTap semantics without relying on tailwind-typography
+          "tiptap prose prose-sm focus:outline-none max-w-none",
           "leading-relaxed",
           heightClass
         ),

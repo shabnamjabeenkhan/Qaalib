@@ -42,7 +42,7 @@ const en: Dictionary = {
   "content.cta.getStarted": "Get Started",
   "content.cta.browseVideos": "Browse Videos",
   // Pricing
-  "pricing.title": "Pricing that Scales with You",
+  "pricing.title": "Simple, Affordable Plans",
   "pricing.subtitle": "Choose the plan that fits your needs. All plans include full access to our platform.",
   "pricing.loading": "Loading plans...",
   "pricing.popular": "Popular",
@@ -54,6 +54,7 @@ const en: Dictionary = {
   "pricing.bestValueAnnual": "Best value — annual billing",
   "pricing.bestValueSave": "Best value — save $${amount} vs monthly",
   "pricing.userHasOther": "You have an active subscription that's not shown above. Contact support for assistance.",
+  "pricing.noPlans": "No plans available.",
   "pricing.benefit.1": "Bilingual GCSE/IGCSE maths lessons (English + Somali)",
   "pricing.benefit.2": "Step‑by‑step worked examples and exam strategies",
   "pricing.benefit.3": "Module progress tracking and completion badges",
@@ -109,6 +110,7 @@ const en: Dictionary = {
   "dash.resources": "Resources",
   "dash.noResources": "No resources",
   "dash.videoUnavailable": "Video for this module isn’t available yet.",
+  "dash.lockedContent": "Locked content — upgrade to watch",
   // Notes editor actions
   "dash.addNotes": "Add notes…",
   "dash.save": "Save",
@@ -213,7 +215,7 @@ const so: Dictionary = {
   "content.cta.getStarted": "Bilow",
   "content.cta.browseVideos": "Daawo Fiidiyowyada",
   // Pricing
-  "pricing.title": "Qiime u dhigma baahidaada",
+  "pricing.title": "Qorshayaal sahlan oo la awoodi karo",
   "pricing.subtitle": "Dooro qorshaha kugu habboon. Dhammaan qorshayaashu waxay leeyihiin gelitaan buuxa.",
   "pricing.loading": "Qorshayaal ayaa soo degaya…",
   "pricing.popular": "Caan",
@@ -225,6 +227,7 @@ const so: Dictionary = {
   "pricing.bestValueAnnual": "Qiimaha ugu fiican — lacag‑bixin sanadle ah",
   "pricing.bestValueSave": "Qiimaha ugu fiican — badbaadi $${amount} marka la barbar dhigo bil kasta",
   "pricing.userHasOther": "Waxaad leedahay rukumo firfircoon oo aan kor ku xusin. La xiriir taageerada.",
+  "pricing.noPlans": "Qorshayaal ma jiraan.",
   "pricing.benefit.1": "Casharro xisaabeed laba‑luqadood (Ingiriisi + Af‑Soomaali)",
   "pricing.benefit.2": "Tusaalooyin tallaabo‑tallaabo ah iyo xeelado imtixaan",
   "pricing.benefit.3": "Dabagalka horumarka module‑yada iyo calaamado dhammaystir",
@@ -280,6 +283,7 @@ const so: Dictionary = {
   "dash.resources": "Kheyraad",
   "dash.noResources": "Kheyraad ma jiro",
   "dash.videoUnavailable": "Fiidiyowga module‑gan weli lama heli karo.",
+  "dash.lockedContent": "Waxyaabaha la xannibay — u cusbooneysii si aad u daawato",
   // Notes editor actions
   "dash.addNotes": "Ku qor qoraallo…",
   "dash.save": "Kaydi",

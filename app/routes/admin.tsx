@@ -57,7 +57,7 @@ export default function AdminStandalone(_: Route.ComponentProps) {
   );
 }
 
-function ModuleRow({ id, title, selected, onClick, onRequestDelete }: { id: string; title: string; selected: boolean; onClick: (id: string) => void; onRequestDelete: (id: string) => void }) {
+function ModuleRow({ id, title, free, selected, onClick, onRequestDelete }: { id: string; title: string; free?: boolean; selected: boolean; onClick: (id: string) => void; onRequestDelete: (id: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
   const style: React.CSSProperties = {
     transform:
@@ -73,7 +73,14 @@ function ModuleRow({ id, title, selected, onClick, onRequestDelete }: { id: stri
       style={style}
       className={`flex items-center justify-between gap-2 border rounded px-2 py-2 text-sm w-full ${selected ? "bg-muted" : ""}`}
     >
-      <button className="flex-1 text-left focus:outline-none focus-visible:outline-none ring-0" onClick={() => onClick(id)}>{title}</button>
+      <button className="flex-1 text-left focus:outline-none focus-visible:outline-none ring-0" onClick={() => onClick(id)}>
+        <span className="inline-flex items-center gap-2">
+          <span>{title}</span>
+          {free ? (
+            <span className="rounded-full bg-green-100 text-green-800 border border-green-200 text-[10px] px-2 py-0.5">Free</span>
+          ) : null}
+        </span>
+      </button>
       <div className="flex items-center gap-2">
         <button className="text-red-600 border border-red-300 px-2 py-1 rounded text-xs hover:bg-red-50" onClick={() => onRequestDelete(id)}>Delete</button>
         <span className="cursor-grab select-none" {...attributes} {...listeners}>⋮⋮</span>
@@ -82,7 +89,7 @@ function ModuleRow({ id, title, selected, onClick, onRequestDelete }: { id: stri
   );
 }
 
-function ModulesSortableList({ modules, selectedId, onSelect, onReorder, onDelete }: { modules: { id: string; title: string }[]; selectedId: string; onSelect: (id: string) => void; onReorder: (order: string[]) => Promise<void>; onDelete: (id: string) => Promise<void> }) {
+function ModulesSortableList({ modules, selectedId, onSelect, onReorder, onDelete }: { modules: { id: string; title: string; free?: boolean }[]; selectedId: string; onSelect: (id: string) => void; onReorder: (order: string[]) => Promise<void>; onDelete: (id: string) => Promise<void> }) {
   const sensors = useSensors(useSensor(PointerSensor));
   const [items, setItems] = useState(modules.map((m) => m.id));
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -104,7 +111,7 @@ function ModulesSortableList({ modules, selectedId, onSelect, onReorder, onDelet
         <div className="space-y-2 max-h-64 overflow-auto">
           {items.map((id) => {
             const m = mapById.get(id)!;
-            return <ModuleRow key={id} id={id} title={m.title} selected={selectedId === id} onClick={onSelect} onRequestDelete={(rid) => setConfirmId(rid)} />;
+            return <ModuleRow key={id} id={id} title={m.title} free={m.free} selected={selectedId === id} onClick={onSelect} onRequestDelete={(rid) => setConfirmId(rid)} />;
           })}
         </div>
       </SortableContext>
@@ -173,6 +180,14 @@ function AdminSplitView() {
 
   const videosForModule = useQuery(api.videos.listVideos, selectedModuleId ? ({ moduleId: selectedModuleId } as any) : undefined as any);
   const selectedVideo = useMemo(() => (videosForModule ?? [])[0], [videosForModule]);
+  const allVideos = useQuery(api.videos.listAll, {} as any) || [];
+  const freeByModule = useMemo(() => {
+    const s = new Set<string>();
+    for (const v of allVideos) {
+      if (v.moduleId && v.previewUnlocked) s.add(v.moduleId);
+    }
+    return s;
+  }, [allVideos]);
   const resourcesForModule = useQuery(api.resources.listWithUrls as any, selectedModuleId ? ({ ownerType: "module", ownerId: selectedModuleId } as any) : undefined);
 
   const updateVideo = useMutation(api.videos.updateVideo);
@@ -340,6 +355,7 @@ function AdminSplitView() {
             <button className="border rounded px-3 py-2 text-sm" onClick={() => setShowCreateModule((v) => !v)}>{showCreateModule ? "Hide" : "New Module"}</button>
             <button className="border rounded px-3 py-2 text-sm" onClick={() => setShowUploadVideo((v) => !v)}>{showUploadVideo ? "Hide" : "Upload Video"}</button>
             <button className="border rounded px-3 py-2 text-sm" onClick={() => setShowUploadPdf((v) => !v)}>{showUploadPdf ? "Hide" : "Upload PDF"}</button>
+            <Link className="border rounded px-3 py-2 text-sm" to="/admin/students">Students</Link>
           </CardContent>
         </Card>
 
@@ -350,7 +366,7 @@ function AdminSplitView() {
               <Skeleton className="h-48 w-full" />
             ) : (
               <ModulesSortableList
-                modules={(modules ?? []).map((m: any) => ({ id: m._id, title: m.title }))}
+                modules={(modules ?? []).map((m: any) => ({ id: m._id, title: m.title, free: freeByModule.has(m._id) }))}
                 selectedId={selectedModuleId}
                 onSelect={setSelectedModuleId}
                 onReorder={async (order) => {
@@ -389,6 +405,21 @@ function AdminSplitView() {
               <button className="border rounded px-3 disabled:opacity-60" onClick={handleCreateVideo} disabled={!selectedModuleId || isUpsertingVideo}>{isUpsertingVideo ? <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" /> Saving…</span> : "Save Title"}</button>
             </div>
             <div className="text-xs text-muted-foreground">If no video exists yet, saving will create it for this module.</div>
+            <div className="flex items-center gap-2">
+              <input
+                id="free-preview-toggle"
+                type="checkbox"
+                className="h-4 w-4 accent-green-600"
+                checked={!!selectedVideo?.previewUnlocked}
+                onChange={async (e) => {
+                  if (!selectedVideo?._id) return;
+                  await updateVideo({ id: selectedVideo._id, previewUnlocked: e.target.checked } as any);
+                  toast.success(e.target.checked ? "Marked as Free preview" : "Locked for free users", { position: "bottom-right" });
+                }}
+              />
+              <label htmlFor="free-preview-toggle" className="text-sm">Free preview</label>
+            </div>
+            {/* Module-level toggle removed: gating is per-video only */}
             {showUploadVideo && (
               <div className="space-y-2">
                 <FileUpload

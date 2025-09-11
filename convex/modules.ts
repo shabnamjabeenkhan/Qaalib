@@ -9,6 +9,7 @@ export const createModule = mutation({
     subject: v.optional(v.string()),
     examBoard: v.optional(v.string()),
     tier: v.optional(v.string()),
+    previewUnlocked: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const id = await ctx.db.insert("modules", {
@@ -43,12 +44,14 @@ export const updateModule = mutation({
     title: v.optional(v.string()),
     slug: v.optional(v.string()),
     order: v.optional(v.number()),
+    previewUnlocked: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const update: Record<string, any> = {};
     if (args.title !== undefined) update.title = args.title;
     if (args.slug !== undefined) update.slug = args.slug;
     if (args.order !== undefined) update.order = args.order;
+    if (args.previewUnlocked !== undefined) update.previewUnlocked = args.previewUnlocked;
     await ctx.db.patch(args.id, update);
   },
 });
