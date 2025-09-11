@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
+import { BorderTrail } from "~/components/ui/border-trail";
 
 export default function Page() {
   const emailEnabled = isFeatureEnabled('email') && isServiceEnabled('resend');
@@ -276,6 +277,9 @@ function MainLearningPanel() {
   })();
   const slug = requestedVideoSlug || fallbackSlug;
   const data = useQuery(api.videos.getVideoBySlug, slug !== undefined ? { slug } : undefined as any);
+
+  const isLoadingList = selectedModule ? videosForModule === undefined : false;
+  const isLoadingVideo = slug !== undefined ? data === undefined : false;
   const videoId = data?.video?._id;
   const vResources = useQuery(api.resources.listWithUrls as any, videoId ? { ownerType: "video", ownerId: videoId } as any : undefined);
 
@@ -330,14 +334,18 @@ function MainLearningPanel() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="aspect-video w-full rounded bg-muted">
-            {data?.url ? (
+          <div className="aspect-video w-full rounded bg-muted relative overflow-hidden">
+            {isLoadingList || isLoadingVideo ? (
+              <div className="absolute inset-0">
+                <BorderTrail className="bg-primary/60" />
+              </div>
+            ) : data?.url ? (
               <video className="w-full h-full" src={data.url} controls poster={data.posterUrl ?? undefined} />
             ) : selectedModule ? (
               <div className="p-6 text-sm text-muted-foreground">Video for this module isn’t available yet.</div>
             ) : (
-              <div className="p-6">
-                <Skeleton className="h-full w-full aspect-video rounded" />
+              <div className="absolute inset-0">
+                <BorderTrail className="bg-primary/60" />
               </div>
             )}
           </div>
