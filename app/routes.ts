@@ -23,6 +23,9 @@ const routes: RouteConfig = [
   
   // Onboarding route
   route("onboarding", "routes/onboarding.tsx"),
+
+  // Standalone Admin route (no dashboard layout/sidebar)
+  route("admin", "routes/admin.tsx"),
   
   // Dashboard routes (always included)
   layout("routes/dashboard/layout.tsx", [

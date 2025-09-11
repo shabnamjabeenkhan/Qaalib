@@ -1,5 +1,6 @@
 [] Make sure the ETA calculation is accurate. (i.e. based on how many modules they are completing per day)
 [] Use uploadthing for file storage.
+[] Make the platform internationalized for Somalia students.
 
 Design components we need:
 
@@ -17,7 +18,8 @@ Design components we need:
   - Button
   - Cards for the metrics containers
   - Checkbox button (optional)
-  - Chart (use evilcharts)
+  - Chart (use evilcharts) - done
+  - File Upload button
   - Use a markdown editor (tiptap?) so that admins can edit the summary section of each module.
   - Feedback modal after they complete a module (https://ui.lndev.me/components/feedback-interaction)
 

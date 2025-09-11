@@ -1,5 +1,7 @@
 import { isFeatureEnabled, isServiceEnabled } from "../../config";
-import Integrations from "~/components/homepage/integrations";
+import HeroSection from "~/components/homepage/hero";
+import AboutMeSection from "~/components/homepage/about-me";
+import TestimonialsSection from "~/components/homepage/testimonials";
 import { api } from "../../convex/_generated/api";
 import type { Route } from "./+types/home";
 import { Suspense, lazy } from 'react';
@@ -11,7 +13,7 @@ const CoreFeaturesSection = lazy(() => import("~/components/homepage/core-featur
 const ConvexComparison = lazy(() => import("~/components/homepage/convex-comparison").then(m => ({ default: m.ConvexComparison })));
 const Pricing = lazy(() => import("~/components/homepage/pricing"));
 const FAQ = lazy(() => import("~/components/homepage/faq"));
-const Footer = lazy(() => import("~/components/homepage/footer"));
+const Footer = lazy(() => import("~/components/ui/footer-section").then(m => ({ default: m.Footer })));
 
 export function meta({}: Route.MetaArgs) {
   const title = "Qaalib - Bilingual GCSE/IGCSE Maths";
@@ -105,13 +107,9 @@ export async function loader(args: Route.LoaderArgs) {
 export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <>
-      <Integrations loaderData={loaderData} />
-      <Suspense fallback={<ContentSkeleton />}>
-        <ContentSection />
-      </Suspense>
-      <Suspense fallback={<div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6"><FeatureSkeleton /><FeatureSkeleton /><FeatureSkeleton /></div>}>
-        <CoreFeaturesSection />
-      </Suspense>
+      <HeroSection loaderData={loaderData} />
+      <AboutMeSection />
+      <TestimonialsSection />
       <Suspense fallback={<div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6"><PricingSkeleton /><PricingSkeleton /></div>}>
         <Pricing loaderData={loaderData} />
       </Suspense>

@@ -22,7 +22,18 @@ export const createModule = mutation({
 export const listModules = query({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("modules").order("asc").collect();
+    const mods = await ctx.db.query("modules").collect();
+    // Sort by explicit `order` first (ascending), then by createdAt as a stable fallback
+    return mods
+      .slice()
+      .sort((a: any, b: any) => {
+        const ao = typeof a.order === "number" ? a.order : Number.POSITIVE_INFINITY;
+        const bo = typeof b.order === "number" ? b.order : Number.POSITIVE_INFINITY;
+        if (ao !== bo) return ao - bo;
+        const ac = typeof a.createdAt === "number" ? a.createdAt : 0;
+        const bc = typeof b.createdAt === "number" ? b.createdAt : 0;
+        return ac - bc;
+      });
   },
 });
 
@@ -34,11 +45,11 @@ export const updateModule = mutation({
     order: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await ctx.db.patch(args.id, {
-      title: args.title,
-      slug: args.slug,
-      order: args.order,
-    });
+    const update: Record<string, any> = {};
+    if (args.title !== undefined) update.title = args.title;
+    if (args.slug !== undefined) update.slug = args.slug;
+    if (args.order !== undefined) update.order = args.order;
+    await ctx.db.patch(args.id, update);
   },
 });
 

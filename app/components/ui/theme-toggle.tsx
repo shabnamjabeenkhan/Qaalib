@@ -49,16 +49,19 @@ export function ThemeToggle({
           ? "hidden lg:inline-flex"
           : "hidden";
 
-  const iconSizeClass = size === "sm" ? "size-6" : "size-9";
+  // Align small size to 32px control height (to match small buttons/avatar)
+  const iconSizeClass = size === "sm" ? "size-5" : "size-9";
 
   return (
     <MotionConfig transition={{ type: "spring", duration: 0.7, bounce: 0 }}>
       <Button
         type="button"
         variant="ghost"
-        size={size === "sm" ? "icon" : undefined}
+        // Force small toggle to be 32px tall instead of 36px (icon size variant)
+        size={size === "sm" ? undefined : undefined}
         className={cn(
           "focus-visible:ring-0 focus-visible:ring-transparent focus-visible:border-transparent ring-0",
+          size === "sm" ? "h-8 w-8 p-0" : "",
           className
         )}
         aria-label="Toggle theme"

@@ -363,7 +363,22 @@ function MainLearningPanel() {
                 <Skeleton className="h-4 w-2/3" />
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">{data?.video?.description || "No summary yet."}</p>
+              <div className="prose prose-sm text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: data?.video?.description || "" }} />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Notes</CardTitle></CardHeader>
+          <CardContent>
+            {data === undefined ? (
+              <div className="space-y-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-4 w-5/6" />
+                ))}
+              </div>
+            ) : (
+              <div className="prose prose-sm text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: (data?.video as any)?.notes || "" }} />
             )}
           </CardContent>
         </Card>

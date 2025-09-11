@@ -2,29 +2,34 @@ import { FaqSection } from "~/components/ui/faq-section";
 
 const FAQ_ITEMS = [
   {
-    question: "How long does it take to get a SaaS MVP live?",
+    question: "What ages is Qaalib for?",
     answer:
-      "With Qaalib's TypeScript-first stack and pre-built auth, payments and dashboard, most people can ship a fully-functional MVP within a weekend.",
+      "Primarily GCSE/IGCSE Maths learners (roughly 12–16). Lessons are structured from foundations to higher-tier topics.",
   },
   {
-    question: "Is everything type-safe end-to-end?",
+    question: "Is the teaching bilingual?",
     answer:
-      "Yes — from React components to Convex backend functions, every value is strongly typed and inferred across the network boundary.",
+      "Yes. Every concept is explained in both English and Somali so students fully understand, and parents can follow progress.",
   },
   {
-    question: "Do I need separate services for my backend?",
+    question: "How do subscriptions and refunds work?",
     answer:
-      "No. Convex handles data, storage, scheduled jobs and serverless functions so you don't have to stitch together databases, queues or cron servers.",
+      "Monthly subscription with cancel-anytime. If you experience a billing issue, contact support within 7 days for help.",
   },
   {
-    question: "Can I use AI to generate new features quickly?",
+    question: "How will parents get notified about progress?",
     answer:
-      "Absolutely. Because business logic lives in straightforward TypeScript files, LLMs can read the codebase and scaffold new queries, mutations or UI components with high accuracy.",
+      "Parents can receive email updates about completed lessons and quiz results. SMS/WhatsApp alerts are coming soon.",
   },
   {
-    question: "How do I deploy to production?",
+    question: "What’s included in the plan?",
     answer:
-      "Push to Vercel or Docker—both paths are baked in. Env variables for Clerk, Convex and Polar are the only setup you need.",
+      "All lessons, worked examples, topic quizzes, and ongoing updates. No hidden fees.",
+  },
+  {
+    question: "Can I use it on mobile?",
+    answer:
+      "Yes. Qaalib works on phones, tablets, and desktops.",
   },
 ];
 
@@ -35,4 +40,4 @@ export default function FAQ() {
       items={FAQ_ITEMS}
     />
   );
-} 
+}

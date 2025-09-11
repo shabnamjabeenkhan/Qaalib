@@ -21,7 +21,7 @@ export default function PostSignupRedirect() {
       navigate("/sign-in", { replace: true });
       return;
     }
-    navigate(isAdmin ? "/dashboard" : "/onboarding", { replace: true });
+    navigate(isAdmin ? "/admin" : "/onboarding", { replace: true });
   }, [isLoaded, isSignedIn, isAdmin, navigate]);
 
   return null;

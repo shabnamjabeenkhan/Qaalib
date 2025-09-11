@@ -86,6 +86,7 @@ export default defineSchema({
     slug: v.string(),
     title: v.string(),
     description: v.optional(v.string()),
+    notes: v.optional(v.string()),
     durationSec: v.optional(v.number()),
     createdBy: v.optional(v.string()),
     publishedAt: v.optional(v.number()),

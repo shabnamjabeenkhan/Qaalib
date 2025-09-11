@@ -59,4 +59,18 @@ export const deleteResource = mutation({
   },
 });
 
+export const updateResource = mutation({
+  args: {
+    id: v.id("resources"),
+    title: v.optional(v.string()),
+    kind: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const update: Record<string, any> = {};
+    if (args.title !== undefined) update.title = args.title;
+    if (args.kind !== undefined) update.kind = args.kind;
+    await ctx.db.patch(args.id, update);
+  },
+});
+
 

@@ -17,6 +17,7 @@ export const createVideo = mutation({
     slug: v.string(),
     title: v.string(),
     description: v.optional(v.string()),
+    notes: v.optional(v.string()),
     durationSec: v.optional(v.number()),
     moduleId: v.optional(v.id("modules")),
     previewUnlocked: v.optional(v.boolean()),
@@ -31,8 +32,9 @@ export const createVideo = mutation({
         .withIndex("by_module", (q) => q.eq("moduleId", args.moduleId!))
         .first();
       if (existing) {
+        const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
         await ctx.db.patch(existing._id, {
-          slug: args.slug,
+          slug: args.slug ?? (existing.slug as any) ?? slugify(args.title || existing.title || "untitled"),
           title: args.title,
           description: args.description,
           durationSec: args.durationSec,
@@ -48,6 +50,7 @@ export const createVideo = mutation({
       slug: args.slug,
       title: args.title,
       description: args.description,
+      notes: args.notes,
       durationSec: args.durationSec,
       previewUnlocked: args.previewUnlocked ?? false,
       order: args.order,
@@ -148,18 +151,27 @@ export const updateVideo = mutation({
     title: v.optional(v.string()),
     slug: v.optional(v.string()),
     description: v.optional(v.string()),
+    notes: v.optional(v.string()),
     previewUnlocked: v.optional(v.boolean()),
     order: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await ctx.db.patch(args.id, {
-      title: args.title,
-      slug: args.slug,
-      description: args.description,
-      previewUnlocked: args.previewUnlocked,
-      order: args.order,
-      updatedAt: Date.now(),
-    });
+    const existing = await ctx.db.get(args.id);
+    if (!existing) throw new Error("Video not found");
+    const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+
+    // Always keep a valid slug; prefer provided, then current, then derived from title
+    const derivedTitle = (args.title ?? existing.title ?? "untitled");
+    const nextSlug = (args.slug ?? (existing as any).slug ?? slugify(derivedTitle)) as string;
+
+    const update: Record<string, any> = { updatedAt: Date.now(), slug: nextSlug };
+    if (args.title !== undefined) update.title = args.title;
+    if (args.description !== undefined) update.description = args.description;
+    if (args.notes !== undefined) update.notes = args.notes;
+    if (args.previewUnlocked !== undefined) update.previewUnlocked = args.previewUnlocked;
+    if (args.order !== undefined) update.order = args.order;
+
+    await ctx.db.patch(args.id, update);
   },
 });
 
@@ -167,6 +179,13 @@ export const deleteVideo = mutation({
   args: { id: v.id("videos") },
   handler: async (ctx, args) => {
     await ctx.db.delete(args.id);
+  },
+});
+
+export const listAll = query({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.db.query("videos").order("asc").collect();
   },
 });
 

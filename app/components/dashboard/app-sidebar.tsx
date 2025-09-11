@@ -84,7 +84,7 @@ export function AppSidebar({
           <SidebarMenu className="mt-2">
             <SidebarMenuItem>
               <SidebarMenuButton asChild className="text-sm">
-                <Link to="/dashboard/admin" prefetch="viewport">
+                <Link to="/admin" prefetch="viewport">
                   <span className="inline-flex items-center gap-2"><IconTool size={14} /> Admin Panel</span>
                 </Link>
               </SidebarMenuButton>

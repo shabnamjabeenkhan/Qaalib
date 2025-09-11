@@ -80,7 +80,7 @@ export default function IntegrationsSection({
                 Qaalib
               </h2>
               <p className="text-muted-foreground text-3xl">
-                Private React Router v7 Boilerplate. Available exclusively for Accelerator members.
+                Bilingual Video-based GCSE/IGCSE Maths Tutoring, built for Somali learners.
               </p>
 
               <div className="flex gap-2 justify-center sm:justify-start">
