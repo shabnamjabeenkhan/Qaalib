@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin";
 import { useUser, UserButton } from "@clerk/react-router";
-import { Link } from "react-router";
+import { Link, redirect, useNavigate } from "react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ThemeToggle } from "~/components/ui/theme-toggle";
 import LanguageToggle from "~/components/ui/language-toggle";
@@ -17,16 +17,35 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from 
 import type { DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { FileUpload } from "~/components/ui/file-upload";
 
-export async function loader(_: Route.LoaderArgs) { return {}; }
+export async function loader(args: Route.LoaderArgs) {
+  const { getAuth } = await import("@clerk/react-router/ssr.server");
+  const auth = await getAuth(args);
+  if (!auth.userId) {
+    throw redirect("/sign-in");
+  }
+  return {};
+}
 
 export default function AdminStandalone(_: Route.ComponentProps) {
-  const { user } = useUser();
+  const { user, isLoaded } = useUser();
+  const navigate = useNavigate();
   const adminEmail = ((import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech").toLowerCase();
   const userEmail = (user?.primaryEmailAddress?.emailAddress || "").toLowerCase();
   const isAdmin = !!userEmail && userEmail === adminEmail;
 
-  if (!isAdmin) return <AccessRestricted />;
+  if (!isLoaded) return null;
+
+  if (!isAdmin) {
+    // Non-admins are redirected to dashboard without flashing restricted UI
+    // Render nothing while navigating
+    if (typeof window !== "undefined") {
+      // Avoid scheduling multiple navigations
+      queueMicrotask(() => navigate("/dashboard", { replace: true }));
+    }
+    return null;
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -372,7 +391,11 @@ function AdminSplitView() {
             <div className="text-xs text-muted-foreground">If no video exists yet, saving will create it for this module.</div>
             {showUploadVideo && (
               <div className="space-y-2">
-                <input type="file" accept="video/*" onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)} />
+                <FileUpload
+                  accept="video/*"
+                  onChange={(f) => setVideoFile(f[0] ?? null)}
+                  className="border border-dashed bg-background border-neutral-200 dark:border-neutral-800 rounded-lg"
+                />
                 <button className="border rounded px-3 py-2 disabled:opacity-60" onClick={handleVideoUpload} disabled={!videoFile || !selectedModuleId || isUploadingVideo}>
                   {isUploadingVideo ? <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" /> Uploading…</span> : "Upload"}
                 </button>
@@ -420,7 +443,11 @@ function AdminSplitView() {
             <CardHeader className="pb-2"><CardTitle className="text-base">Past Papers (PDF) — by Module</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               <input className="border rounded px-2 py-2 w-full" placeholder="PDF title (optional)" value={pdfTitle} onChange={(e) => setPdfTitle(e.target.value)} />
-              <input type="file" accept="application/pdf" onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)} />
+              <FileUpload
+                accept="application/pdf"
+                onChange={(f) => setPdfFile(f[0] ?? null)}
+                className="border border-dashed bg-background border-neutral-200 dark:border-neutral-800 rounded-lg"
+              />
               <button className="border rounded px-3 py-2 disabled:opacity-60" onClick={async () => { await handlePdfUpload(); toast.success("PDF uploaded", { position: "bottom-right" }); }} disabled={!pdfFile || !selectedModuleId}>Upload PDF</button>
               <div className="mt-3 space-y-2">
                 {resourcesForModule === undefined ? (

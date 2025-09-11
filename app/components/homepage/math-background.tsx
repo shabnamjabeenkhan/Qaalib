@@ -57,6 +57,7 @@ export default function MathBackground({
   React.useEffect(() => {
     if (!mounted) return;
 
+    // Compute once on mount to keep background strictly static
     let width = window.innerWidth;
     let height = Math.max(window.innerHeight, document.body.scrollHeight);
 
@@ -66,7 +67,6 @@ export default function MathBackground({
       height = rect.height || rect.width * 0.6;
     }
 
-    // Target count based on area; clamp for perf
     const target = Math.min(180, Math.max(24, Math.round(width * height * density)));
 
     const next: MathEquationItem[] = [];
@@ -90,53 +90,7 @@ export default function MathBackground({
     }
 
     setItems(next);
-
-    let ro: ResizeObserver | undefined;
-    const onResize = () => {
-      if (!layerRef.current) return;
-      let w = window.innerWidth;
-      let h = Math.max(window.innerHeight, document.body.scrollHeight);
-      if (scope === "parent" && layerRef.current.parentElement) {
-        const r = layerRef.current.parentElement.getBoundingClientRect();
-        w = r.width;
-        h = r.height || r.width * 0.6;
-      }
-      const t = Math.min(180, Math.max(24, Math.round(w * h * density)));
-      const regenerated: MathEquationItem[] = [];
-      for (let i = 0; i < t; i++) {
-        const text = EQUATIONS[Math.floor(Math.random() * EQUATIONS.length)];
-        const fontSize = Math.round(randomBetween(12, 42));
-        const weight: 300 | 400 | 700 = [300, 400, 700][
-          Math.floor(Math.random() * 3)
-        ] as 300 | 400 | 700;
-        regenerated.push({
-          id: i,
-          text,
-          x: randomBetween(-5, 105),
-          y: randomBetween(-2, 102),
-          rotate: randomBetween(-30, 30),
-          fontSize,
-          opacity: randomBetween(0.06, 0.14),
-          weight,
-        });
-      }
-      setItems(regenerated);
-    };
-
-    const handleWindowResize = () => window.setTimeout(onResize, 50);
-
-    if (scope === "parent" && layerRef.current?.parentElement) {
-      ro = new ResizeObserver(() => onResize());
-      ro.observe(layerRef.current.parentElement);
-    } else {
-      window.addEventListener("resize", handleWindowResize);
-    }
-
-    return () => {
-      if (ro && layerRef.current?.parentElement) ro.unobserve(layerRef.current.parentElement);
-      window.removeEventListener("resize", handleWindowResize);
-    };
-  }, [mounted, density, scope]);
+  }, [mounted]);
 
   // Render nothing on server to avoid hydration mismatch
   if (!mounted) return null;
@@ -144,15 +98,14 @@ export default function MathBackground({
   const commonHandStyle: React.CSSProperties = {
     fontFamily: 'Kalam, "Comic Sans MS", "Segoe Script", cursive',
     letterSpacing: "0.5px",
-    color: "rgba(0,0,0,0.22)", // black, works in both light and dark
   };
 
   return (
     <div
       ref={layerRef}
       aria-hidden
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-      style={{ zIndex: 1 }}
+      className="pointer-events-none absolute inset-0 overflow-hidden select-none text-black/25 dark:text-white/18"
+      style={{ zIndex: -1 }}
     >
       {items.map((it) => (
         <span

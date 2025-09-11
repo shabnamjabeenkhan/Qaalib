@@ -324,3 +324,206 @@ export const dailyCompletions = query({
 });
 
 
+// Admin: aggregate progress for all students
+export const adminStudents = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [] as any[];
+
+    // Basic admin gate (MVP): allow only configured admin email
+    const adminEmail = (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAIL as string) || "admin@example.com";
+    // identity.email may be undefined depending on provider; fail closed
+    if (!identity.email || identity.email !== adminEmail) {
+      return [] as any[];
+    }
+
+    const [users, allModules] = await Promise.all([
+      ctx.db.query("users").collect(),
+      ctx.db.query("modules").collect(),
+    ]);
+    const totalModules = allModules.length;
+
+    // Helper to compute overview for a single user (re-uses logic from overview)
+    async function computeForUser(userId: string) {
+      const [progress, profile, events] = await Promise.all([
+        ctx.db.query("user_module_progress").withIndex("by_user", (q) => q.eq("userId", userId)).collect(),
+        ctx.db.query("profiles").withIndex("by_user", (q) => q.eq("userId", userId)).unique(),
+        ctx.db.query("user_progress_events").withIndex("by_user", (q) => q.eq("userId", userId)).collect(),
+      ]);
+
+      const completedCount = progress.filter((p) => p.completed || p.percent === 100).length;
+      const overallPercent = totalModules === 0 ? 0 : Math.round((completedCount / totalModules) * 100);
+
+      // Velocity/ETA (EWMA as in overview)
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+      const lookbackDays = 60;
+      const startWindow = now - lookbackDays * dayMs;
+      const windowEvents = events.filter((e) => e.createdAt >= startWindow && e.createdAt <= now);
+      const deltaByDay: Record<string, number> = {};
+      for (const e of windowEvents) {
+        const k = e.dayKey ?? dateKey(e.createdAt);
+        deltaByDay[k] = (deltaByDay[k] || 0) + (e.deltaCompleted ?? 0);
+      }
+      const retention = Math.pow(0.5, 1 / 7); // half-life 7 days
+      const alpha = 1 - retention;
+      let ewma = 0;
+      for (let i = lookbackDays - 1; i >= 0; i--) {
+        const ts = now - i * dayMs;
+        const k = dateKey(ts);
+        const delta = deltaByDay[k] || 0;
+        ewma = alpha * delta + (1 - alpha) * ewma;
+      }
+      const modulesPerDay = Math.max(0, ewma);
+      const remaining = Math.max(0, totalModules - completedCount);
+      const etaDays = remaining === 0 ? 0 : modulesPerDay > 0 ? Math.ceil(remaining / modulesPerDay) : null;
+      const etaDate =
+        etaDays !== null ? new Date(now + (etaDays || 0) * 24 * 60 * 60 * 1000).toISOString() : null;
+
+      return {
+        userId,
+        profile,
+        completedModules: completedCount,
+        totalModules,
+        overallPercent,
+        modulesPerDay,
+        remaining,
+        etaDays,
+        etaDate,
+      };
+    }
+
+    const results: any[] = [];
+    for (const u of users) {
+      const row = await computeForUser(u.tokenIdentifier);
+      // Avoid duplicate userId field from row
+      const { userId: _ignored, ...rest } = row as any;
+      results.push({
+        userId: u.tokenIdentifier,
+        name: u.name ?? "Untitled",
+        email: u.email ?? "",
+        ...rest,
+      });
+    }
+
+    return results;
+  },
+});
+
+// Admin: detail for a specific student
+export const adminStudentDetail = query({
+  args: { userId: v.string() },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    const adminEmail = (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAIL as string) || "admin@example.com";
+    if (!identity.email || identity.email !== adminEmail) return null;
+
+    const [allModules, profile, events, progress] = await Promise.all([
+      ctx.db.query("modules").collect(),
+      ctx.db.query("profiles").withIndex("by_user", (q) => q.eq("userId", args.userId)).unique(),
+      ctx.db.query("user_progress_events").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect(),
+      ctx.db.query("user_module_progress").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect(),
+    ]);
+    const totalModules = allModules.length;
+    const completedCount = progress.filter((p) => p.completed || p.percent === 100).length;
+    const overallPercent = totalModules === 0 ? 0 : Math.round((completedCount / totalModules) * 100);
+
+    // Velocity/ETA
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const lookbackDays = 60;
+    const startWindow = now - lookbackDays * dayMs;
+    const windowEvents = events.filter((e) => e.createdAt >= startWindow && e.createdAt <= now);
+    const deltaByDay: Record<string, number> = {};
+    for (const e of windowEvents) {
+      const k = e.dayKey ?? dateKey(e.createdAt);
+      deltaByDay[k] = (deltaByDay[k] || 0) + (e.deltaCompleted ?? 0);
+    }
+    const retention = Math.pow(0.5, 1 / 7);
+    const alpha = 1 - retention;
+    let ewma = 0;
+    for (let i = lookbackDays - 1; i >= 0; i--) {
+      const ts = now - i * dayMs;
+      const k = dateKey(ts);
+      const delta = deltaByDay[k] || 0;
+      ewma = alpha * delta + (1 - alpha) * ewma;
+    }
+    const modulesPerDay = Math.max(0, ewma);
+    const remaining = Math.max(0, totalModules - completedCount);
+    const etaDays = remaining === 0 ? 0 : modulesPerDay > 0 ? Math.ceil(remaining / modulesPerDay) : null;
+    const etaDate = etaDays !== null ? new Date(now + (etaDays || 0) * dayMs).toISOString() : null;
+
+    // Per-module breakdown
+    const byModule: Record<string, any> = {};
+    for (const p of progress) byModule[p.moduleId] = p;
+    const modules = allModules
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      .map((m) => {
+        const p = byModule[m._id as any];
+        const completed = !!(p?.completed || p?.percent === 100);
+        const percent = p?.percent ?? (completed ? 100 : 0);
+        return { moduleId: m._id, title: m.title, subject: m.subject, order: m.order, completed, percent };
+      });
+
+    return {
+      userId: args.userId,
+      profile,
+      totalModules,
+      completedModules: completedCount,
+      overallPercent,
+      modulesPerDay,
+      remaining,
+      etaDays,
+      etaDate,
+      modules,
+    };
+  },
+});
+
+// Admin: daily completions for a specific student
+export const adminDailyCompletions = query({
+  args: { userId: v.string(), days: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [] as { date: string; completed: number }[];
+    const adminEmail = (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAIL as string) || "admin@example.com";
+    if (!identity.email || identity.email !== adminEmail) return [] as { date: string; completed: number }[];
+
+    const days = args.days ?? 30;
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = now - days * dayMs;
+    const events = await ctx.db
+      .query("user_progress_events")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+
+    const baselineCompleted = events
+      .filter((e) => e.createdAt < start)
+      .reduce((sum, e) => sum + (e.deltaCompleted ?? 0), 0);
+
+    const deltaByDay: Record<string, number> = {};
+    for (const e of events) {
+      if (e.createdAt >= start && e.createdAt <= now) {
+        const k = e.dayKey ?? dateKey(e.createdAt);
+        deltaByDay[k] = (deltaByDay[k] || 0) + (e.deltaCompleted ?? 0);
+      }
+    }
+
+    const series: { date: string; completed: number }[] = [];
+    let prevCompleted = baselineCompleted;
+    for (let i = 0; i <= days; i++) {
+      const ts = start + i * dayMs;
+      const k = dateKey(ts);
+      const delta = deltaByDay[k] || 0;
+      const todayCompleted = prevCompleted + delta;
+      const dailyIncrease = Math.max(0, todayCompleted - prevCompleted);
+      series.push({ date: k, completed: dailyIncrease });
+      prevCompleted = todayCompleted;
+    }
+    return series;
+  },
+});
+

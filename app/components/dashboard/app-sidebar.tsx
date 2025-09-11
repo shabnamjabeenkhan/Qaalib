@@ -1,6 +1,6 @@
 "use client";
-import { IconDashboard, IconSettings, IconMessageCircle } from "@tabler/icons-react";
-import { IconTool } from "@tabler/icons-react";
+import { IconDashboard, IconSettings, IconMessageCircle, IconLock } from "@tabler/icons-react";
+import { IconTool, IconUsers } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router";
 import { useUser } from "@clerk/react-router";
 import { useMutation, useQuery } from "convex/react";
@@ -36,6 +36,16 @@ export function AppSidebar({
   const modules = useQuery(api.modules.listModules, {} as any);
   const progress = useConvexQuery(convexApi.progress.list, {} as any) || [];
   const toggleComplete = useConvexMutation(convexApi.progress.toggleComplete);
+  const subStatus = useConvexQuery(convexApi.subscriptions.checkUserSubscriptionStatus, {} as any);
+  const hasActiveSubscription = !!subStatus?.hasActiveSubscription;
+  const videos = useQuery(api.videos.listVideos, {} as any) || [];
+  const freeByModule = new Map<string, boolean>();
+  for (const v of videos) {
+    if (v.moduleId) {
+      if (v.previewUnlocked) freeByModule.set(v.moduleId, true);
+      else if (!freeByModule.has(v.moduleId)) freeByModule.set(v.moduleId, false);
+    }
+  }
   const seedModules = useMutation(api.modules.seedPlaceholders);
   const [optimisticCompleted, setOptimisticCompleted] = useState<Record<string, boolean>>({});
   const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
@@ -76,15 +86,26 @@ export function AppSidebar({
           </SidebarMenu>
         )}
         {isAdmin && (
-          <SidebarMenu className="mt-2">
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild className="text-sm">
-                <Link to="/admin" prefetch="viewport">
-                  <span className="inline-flex items-center gap-2"><IconTool size={14} /> {t("sidebar.adminPanel")}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+          <>
+            <SidebarMenu className="mt-2">
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild className="text-sm">
+                  <Link to="/admin" prefetch="viewport">
+                    <span className="inline-flex items-center gap-2"><IconTool size={14} /> {t("sidebar.adminPanel")}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+            <SidebarMenu className="mt-2">
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild className="text-sm">
+                  <Link to="/dashboard/admin/students" prefetch="viewport">
+                    <span className="inline-flex items-center gap-2"><IconUsers size={14} /> Students</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </>
         )}
         <div className="pl-3 pr-2 py-3 text-xs font-semibold uppercase text-muted-foreground">{t("sidebar.modules")}</div>
         <SidebarMenu>
@@ -108,6 +129,8 @@ export function AppSidebar({
             const selectedSlug = new URLSearchParams(location.search).get("module");
             const isSelected = selectedSlug === m.slug;
             const isPending = !!pendingIds[m._id];
+            const isFreePreview = !!freeByModule.get(m._id);
+            const isLocked = !isAdmin && !hasActiveSubscription && !isFreePreview;
             return (
               <SidebarMenuItem key={m._id}>
                 <div
@@ -116,7 +139,9 @@ export function AppSidebar({
                       ? "bg-primary/10 text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.6),0_2px_6px_-2px_hsl(var(--primary)/0.25)]"
                       : isCompleted
                         ? "bg-green-50 text-green-800"
-                        : "text-foreground hover:bg-sidebar-accent/60"}
+                        : isLocked
+                          ? "text-muted-foreground/90"
+                          : "text-foreground hover:bg-sidebar-accent/60"}
                   `}
                 >
                   <input
@@ -148,11 +173,16 @@ export function AppSidebar({
                         ? "bg-transparent text-primary border-transparent"
                         : isCompleted
                           ? "bg-green-100 text-green-800 border-green-300"
-                          : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
+                          : isLocked
+                            ? "border-muted-foreground/30 border-dashed"
+                            : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
                     `}
                   >
                     <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport" aria-current={isSelected ? "page" : undefined}>
-                      <span className="text-sm font-medium">{m.title}</span>
+                      <span className="inline-flex items-center gap-2 text-sm font-medium">
+                        {!isAdmin && isLocked && <IconLock size={14} />}
+                        {m.title}
+                      </span>
                     </Link>
                   </SidebarMenuButton>
                 </div>
@@ -160,9 +190,11 @@ export function AppSidebar({
             );
           })}
         </SidebarMenu>
-        <NavSecondary items={[{ title: t("settings"), url: "/dashboard/settings", icon: IconSettings }]} className="mt-auto" />
       </SidebarContent>
-      <SidebarFooter>{isLoaded && isSignedIn && user && <NavUser user={user} />}</SidebarFooter>
+      <SidebarFooter>
+        <NavSecondary items={[{ title: t("settings"), url: "/dashboard/settings", icon: IconSettings }]} />
+        {isLoaded && isSignedIn && user && <NavUser user={user} />}
+      </SidebarFooter>
     </Sidebar>
   );
 }

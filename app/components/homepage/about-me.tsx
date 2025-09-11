@@ -1,7 +1,27 @@
 import { useI18n } from "~/lib/i18n";
+import React from "react";
+import CountAnimation from "components/count-animation";
 
 export default function AboutMeSection() {
   const { t } = useI18n();
+  const statsRef = React.useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!statsRef.current) return;
+    const element = statsRef.current;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          observer.unobserve(element);
+        }
+      },
+      { threshold: 0.3 }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
     <section id="about" className="py-20 md:py-28">
       <div className="mx-auto max-w-5xl px-6">
@@ -32,13 +52,17 @@ export default function AboutMeSection() {
           <div className="md:col-span-2">
             <p className="text-muted-foreground text-base md:text-lg">{t("about.p1")}</p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center mt-6">
+            <div ref={statsRef} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center mt-6">
               <div className="rounded-2xl border p-4">
-                <div className="text-3xl font-bold">18+</div>
+                <div className="text-3xl font-bold">
+                  {inView ? <CountAnimation number={18} suffix="+" /> : <span>0+</span>}
+                </div>
                 <div className="text-muted-foreground text-sm">{t("about.years")}</div>
               </div>
               <div className="rounded-2xl border p-4">
-                <div className="text-3xl font-bold">500+</div>
+                <div className="text-3xl font-bold">
+                  {inView ? <CountAnimation number={500} suffix="+" /> : <span>0+</span>}
+                </div>
                 <div className="text-muted-foreground text-sm">{t("about.students")}</div>
               </div>
               <div className="rounded-2xl border p-4">

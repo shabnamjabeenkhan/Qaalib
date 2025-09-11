@@ -109,6 +109,10 @@ const en: Dictionary = {
   "dash.resources": "Resources",
   "dash.noResources": "No resources",
   "dash.videoUnavailable": "Video for this module isn’t available yet.",
+  // Notes editor actions
+  "dash.addNotes": "Add notes…",
+  "dash.save": "Save",
+  "dash.saving": "Saving…",
   // Settings page
   "settings.profile": "Profile preferences",
   "settings.examBoard": "Exam board",
@@ -149,8 +153,8 @@ const en: Dictionary = {
   "sp.modsPerDay": "mods/day",
   "sp.remaining": "Remaining",
   "sp.modules": "modules",
-  "sp.eta": "ETA",
-  "sp.projected": "Projected completion",
+  "sp.eta": "Expected completion date",
+  "sp.projected": "Expected completion date",
   "sp.dailyCompletions": "Daily Completions",
   "sp.last30": "Last 30 days",
   // Test email form
@@ -276,6 +280,10 @@ const so: Dictionary = {
   "dash.resources": "Kheyraad",
   "dash.noResources": "Kheyraad ma jiro",
   "dash.videoUnavailable": "Fiidiyowga module‑gan weli lama heli karo.",
+  // Notes editor actions
+  "dash.addNotes": "Ku qor qoraallo…",
+  "dash.save": "Kaydi",
+  "dash.saving": "Waxaa la kaydinayaa…",
   // Settings page
   "settings.profile": "Doorbidyada profile‑ka",
   "settings.examBoard": "Guddiga imtixaanka",

@@ -44,24 +44,6 @@ export function StudentProgressCards() {
       </Card>
       <Card className="@container/card flex-1 min-w-[220px] max-w-[350px]">
         <CardHeader>
-          <CardDescription>{t("sp.velocity")}</CardDescription>
-          <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {overview ? (overview.modulesPerDay || 0).toFixed(2) : "—"}
-          </CardTitle>
-          <CardAction>
-            <Badge variant="outline">{t("sp.modsPerDay")}</Badge>
-          </CardAction>
-        </CardHeader>
-        <CardFooter className="flex-col items-start gap-1.5 text-sm">
-          <div className="text-muted-foreground">
-            {overview?.velocityMethod === "ewma"
-              ? `EWMA (half-life ${overview?.velocityHalfLifeDays ?? 7}d, lookback ${overview?.velocityLookbackDays ?? overview?.velocityWindowDays ?? 14}d)`
-              : `Avg last ${overview?.velocityWindowDays ?? 14} days`}
-          </div>
-        </CardFooter>
-      </Card>
-      <Card className="@container/card flex-1 min-w-[220px] max-w-[350px]">
-        <CardHeader>
           <CardDescription>{t("sp.remaining")}</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
             {overview ? overview.remaining : "—"}

@@ -1,6 +1,6 @@
 "use client";
 import { UserButton, useUser } from "@clerk/react-router";
-import { Menu, X, Loader2, Lock } from "lucide-react";
+import { Menu, X, Loader2 } from "lucide-react";
 import React, { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "~/components/ui/button";
@@ -10,17 +10,19 @@ import { cn } from "~/lib/utils";
 import { useI18n } from "~/lib/i18n";
 import { config, isFeatureEnabled } from "../../../config";
 
-const getMenuItems = () => {
-  const items = [
+type NavItem = { name: string; href: string };
+
+const getMenuItems = (): NavItem[] => {
+  const items: NavItem[] = [
   // { name: "Home", href: "#hero" },
   // { name: "Features", href: "#features" },
   // { name: "Changelog", href: "/changelog" },
   ];
 
   // Only show pricing if payments are enabled
-  if (isFeatureEnabled('payments') && config.ui.showPricing) {
-    items.push({ name: "Pricing", href: "#pricing" });
-  }
+  // if (isFeatureEnabled('payments') && config.ui.showPricing) {
+  //   items.push({ name: "Pricing", href: "#pricing" });
+  // }
 
   return items;
 };

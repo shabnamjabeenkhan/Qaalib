@@ -69,7 +69,7 @@ export function ThemeToggle({
         onClick={handleClick}
         disabled={!mounted}
       >
-        <motion.div layout className="flex items-center gap-2">
+        <motion.div className="flex items-center gap-2">
           <ThemeIcon isDark={isDark} className={iconSizeClass} />
           <span className={labelWrapperClass + " select-none text-sm"}>
             <AnimatePresence initial={false} mode="popLayout">
@@ -83,7 +83,7 @@ export function ThemeToggle({
                 {isDark ? "Dark" : "Light"}
               </motion.span>
             </AnimatePresence>
-            <motion.span layout>Mode</motion.span>
+            <span>Mode</span>
           </span>
         </motion.div>
       </Button>

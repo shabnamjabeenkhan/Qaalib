@@ -33,6 +33,8 @@ const routes: RouteConfig = [
     route("dashboard/settings", "routes/dashboard/settings.tsx"),
     route("dashboard/chat", "routes/dashboard/chat.tsx"),
     route("dashboard/admin", "routes/dashboard/admin.tsx"),
+    route("dashboard/admin/students", "routes/dashboard/admin-students.tsx"),
+    route("dashboard/admin/students/:userId", "routes/dashboard/admin-student.$userId.tsx"),
   ]),
 
   // MVP videos

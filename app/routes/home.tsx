@@ -6,7 +6,7 @@ import { api } from "../../convex/_generated/api";
 import type { Route } from "./+types/home";
 import { Suspense, lazy } from 'react';
 import { ContentSkeleton, FeatureSkeleton, PricingSkeleton } from '~/components/ui/skeleton';
-import MathBackground from "~/components/homepage/math-background";
+// Background is now provided globally in root; no per-section background here
 
 // Lazy load components below the fold
 const ContentSection = lazy(() => import("~/components/homepage/content"));
@@ -109,36 +109,30 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <section className="relative">
-        <MathBackground scope="parent" density={0.0022} />
         <HeroSection loaderData={loaderData} />
       </section>
 
       <section className="relative">
-        <MathBackground scope="parent" density={0.0018} />
         <AboutMeSection />
       </section>
 
       <section className="relative">
-        <MathBackground scope="parent" density={0.0016} />
         <TestimonialsSection />
       </section>
 
       <section className="relative">
-        <MathBackground scope="parent" density={0.0018} />
         <Suspense fallback={<div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6"><PricingSkeleton /><PricingSkeleton /></div>}>
           <Pricing loaderData={loaderData} />
         </Suspense>
       </section>
 
       <section className="relative">
-        <MathBackground scope="parent" density={0.0014} />
         <Suspense fallback={<ContentSkeleton />}>
           <FAQ />
         </Suspense>
       </section>
 
       <section className="relative">
-        <MathBackground scope="parent" density={0.0012} />
         <Suspense fallback={<div className="h-32 bg-muted" />}>
           <Footer />
         </Suspense>

@@ -1,17 +1,25 @@
 import type { Route } from "./+types/admin";
 import { useUser } from "@clerk/react-router";
+import { useNavigate } from "react-router";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
 
-export async function loader(_: Route.LoaderArgs) {
+export async function loader(args: Route.LoaderArgs) {
+  const { getAuth } = await import("@clerk/react-router/ssr.server");
+  const { redirect } = await import("react-router");
+  const auth = await getAuth(args);
+  if (!auth.userId) {
+    throw redirect("/sign-in");
+  }
   return {};
 }
 
 export default function AdminPage(_: Route.ComponentProps) {
-  const { user } = useUser();
+  const { user, isLoaded } = useUser();
+  const navigate = useNavigate();
   const adminEmail = import.meta.env.VITE_ADMIN_EMAIL || "admin@example.com";
   const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
 
@@ -33,8 +41,13 @@ export default function AdminPage(_: Route.ComponentProps) {
   const [progress, setProgress] = useState(0);
   const [etaSeconds, setEtaSeconds] = useState<number | null>(null);
 
+  if (!isLoaded) return null;
+
   if (!isAdmin) {
-    return <div className="p-6">Not authorized.</div>;
+    if (typeof window !== "undefined") {
+      queueMicrotask(() => navigate("/dashboard", { replace: true }));
+    }
+    return null;
   }
 
   function formatEta(seconds: number | null) {

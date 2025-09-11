@@ -3,7 +3,7 @@ import StudentProgress from "~/components/dashboard/student-progress";
 import { TestEmailForm } from "~/components/dashboard/test-email-form";
 import { isFeatureEnabled, isServiceEnabled } from "../../../config";
 import { useUser } from "@clerk/react-router";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useMemo, useState, useEffect } from "react";
 import { useQuery } from "convex/react";
@@ -13,6 +13,8 @@ import { useAuth } from "@clerk/react-router";
 import RichTextEditor from "~/components/admin/RichTextEditor";
 import { BorderTrail } from "~/components/ui/border-trail";
 import { useI18n } from "~/lib/i18n";
+import { Button } from "~/components/ui/button";
+import { Loader2, Lock } from "lucide-react";
 
 export default function Page() {
   const { t } = useI18n();
@@ -186,7 +188,7 @@ function AdminInlineUploader() {
           </select>
           <label className="text-sm flex items-center gap-1">
             <input type="checkbox" checked={previewUnlocked} onChange={(e) => setPreviewUnlocked(e.target.checked)} />
-            Intro (unlocked)
+            Free preview
           </label>
         </div>
         <input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -282,6 +284,34 @@ function MainLearningPanel() {
   })();
   const slug = requestedVideoSlug || fallbackSlug;
   const data = useQuery(api.videos.getVideoBySlug, slug !== undefined ? { slug } : undefined as any);
+  const subStatus = useQuery(api.subscriptions.checkUserSubscriptionStatus as any, {} as any);
+  const hasActiveSubscription = !!subStatus?.hasActiveSubscription;
+  const isAdmin = false; // admin already sees uploader elsewhere; admin bypass lock
+  const isLocked = !!(selectedModule && data && !isAdmin && !hasActiveSubscription && !data?.video?.previewUnlocked);
+
+  // plans (monthly/yearly) for inline overlay
+  const getPlans = useAction(api.subscriptions.getAvailablePlansQuery as any);
+  const createCheckout = useAction(api.subscriptions.createCheckoutSession as any);
+  const [plans, setPlans] = useState<any | null>(null);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansError, setPlansError] = useState<string | null>(null);
+  const [pendingPriceId, setPendingPriceId] = useState<string | null>(null);
+  useEffect(() => {
+    if (isLocked && plans == null && !plansLoading) {
+      (async () => {
+        try {
+          setPlansLoading(true);
+          setPlansError(null);
+          const res = await getPlans({} as any);
+          setPlans(res);
+        } catch (e) {
+          setPlansError("Failed to load plans");
+        } finally {
+          setPlansLoading(false);
+        }
+      })();
+    }
+  }, [isLocked]);
 
   const isLoadingList = selectedModule ? videosForModule === undefined : false;
   const isLoadingVideo = slug !== undefined ? data === undefined : false;
@@ -353,6 +383,64 @@ function MainLearningPanel() {
               <div className="absolute inset-0">
                 <BorderTrail className="bg-primary/60" />
               </div>
+            ) : isLocked ? (
+              <div className="absolute inset-0">
+                {/* Blurred preview overlay */}
+                <div className="absolute inset-0 backdrop-blur-sm bg-black/10" />
+                <div className="relative z-10 h-full w-full flex flex-col items-center justify-center gap-6 p-4">
+                  <div className="flex items-center gap-2 text-base font-medium">
+                    <Lock className="h-4 w-4" /> {t("dash.lockedContent")}
+                  </div>
+                  {/* Inline pricing cards (two side-by-side) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-3xl">
+                    {plansLoading && (
+                      <div className="col-span-2 flex items-center justify-center text-sm text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" /> {t("pricing.loading")}
+                      </div>
+                    )}
+                    {plansError && (
+                      <div className="col-span-2 text-center text-sm text-red-600">{plansError}</div>
+                    )}
+                    {(plans?.items || []).slice(0, 2).map((plan: any) => {
+                      const price = plan.prices?.[0];
+                      if (!price) return null;
+                      const amount = (price.amount / 100).toFixed(0);
+                      const interval = price.interval || "month";
+                      return (
+                        <div key={plan.id} className="rounded-lg border bg-card p-4 shadow-sm">
+                          <div className="text-sm font-medium">{plan.name}</div>
+                          <div className="mt-2 text-2xl font-semibold">${amount} / {interval}</div>
+                          {plan.description && (
+                            <div className="mt-1 text-sm text-muted-foreground line-clamp-3">{plan.description}</div>
+                          )}
+                          <Button
+                            className="mt-4 w-full"
+                            disabled={pendingPriceId === price.id}
+                            onClick={async () => {
+                              setPendingPriceId(price.id);
+                              try {
+                                const url = await createCheckout({ priceId: price.id } as any);
+                                window.location.href = url as unknown as string;
+                              } finally {
+                                setPendingPriceId(null);
+                              }
+                            }}
+                          >
+                            {pendingPriceId === price.id ? (
+                              <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> {t("pricing.settingUpCheckout")}</span>
+                            ) : (
+                              t("pricing.getStarted")
+                            )}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                    {plans && (plans.items?.length || 0) < 2 && (
+                      <div className="col-span-2 text-center text-xs text-muted-foreground">{t("pricing.noPlans")}</div>
+                    )}
+                  </div>
+                </div>
+              </div>
             ) : data?.url ? (
               <video className="w-full h-full" src={data.url} controls poster={data.posterUrl ?? undefined} />
             ) : selectedModule ? (
@@ -366,8 +454,9 @@ function MainLearningPanel() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2">
+      {/* Full-width summary */}
+      <div className="grid grid-cols-1 gap-4">
+        <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">{t("dash.summary")}</CardTitle></CardHeader>
           <CardContent>
             {data === undefined ? (
@@ -382,6 +471,7 @@ function MainLearningPanel() {
           </CardContent>
         </Card>
 
+        {/* Notes on a separate full-width row with larger editor */}
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">{t("dash.notes")}</CardTitle></CardHeader>
           <CardContent>
@@ -399,7 +489,7 @@ function MainLearningPanel() {
                   value={notesDraft}
                   onChange={(html) => setNotesDraft(html)}
                   placeholder={t("dash.addNotes")}
-                  heightClass="min-h-40"
+                  heightClass="min-h-72"
                 />
                 <div className="flex justify-end">
                   <button

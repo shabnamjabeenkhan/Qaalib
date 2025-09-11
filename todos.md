@@ -1,3 +1,7 @@
+[] Make sure PDFViewer works in the dashboard for both the students and the admins.
+[] Make sure everything is mobile responsive (landing page, student dashboard, admin dashboard)
+[] Fix the tip-tap editor container-make sure it's actually working (the markdown and in the preview) and actually rendering in the admin in the students dashboard as well.
+[] Create a logo for them + remove OG image + use a good favicon.
 
 Design components we need:
 
@@ -11,8 +15,6 @@ Design components we need:
   - FAQ
   - Footer
 - Dashboard
-  - Dropdown
-  - Button
   - Cards for the metrics containers
   - Checkbox button (optional)
   - File Upload button
