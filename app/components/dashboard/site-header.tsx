@@ -1,5 +1,6 @@
 import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
+import ThemeToggle from "~/components/ui/theme-toggle";
 
 export function SiteHeader() {
   return (
@@ -10,6 +11,9 @@ export function SiteHeader() {
           orientation="vertical"
           className="mx-2 data-[orientation=vertical]:h-4"
         />
+        <div className="ml-auto">
+          <ThemeToggle size="sm" showLabelOn="never" />
+        </div>
       </div>
     </header>
   );

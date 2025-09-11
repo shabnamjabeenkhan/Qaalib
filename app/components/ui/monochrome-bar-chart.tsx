@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, XAxis } from "recharts";
+import { Bar, BarChart, XAxis, YAxis } from "recharts";
 import React from "react";
 import type { SVGProps } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -63,16 +63,17 @@ export function MonochromeBarChart({
       </CardHeader>
       <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
         {!hasAnyData ? (
-          <div className="flex h-[250px] items-center justify-center text-sm text-muted-foreground">
+          <div className="flex h-[300px] items-center justify-center text-sm text-muted-foreground">
             No completions yet. Come back after finishing your first module.
           </div>
         ) : (
         <AnimatePresence mode="wait">
-          <ChartContainer config={chartConfig} className="aspect-auto h-[250px] w-full">
+          <ChartContainer config={chartConfig} className="aspect-auto h-[300px] w-full">
             <BarChart
               accessibilityLayer
               data={data}
               onMouseLeave={() => setActiveIndex(undefined)}
+              margin={{ left: 6, right: 6, bottom: 28, top: 20 }}
             >
               <XAxis
                 dataKey="label"
@@ -80,6 +81,25 @@ export function MonochromeBarChart({
                 tickMargin={10}
                 axisLine={false}
                 tickFormatter={formatLabel}
+                label={{
+                  value: "Date",
+                  position: "bottom",
+                  offset: 20,
+                  style: { fill: "var(--muted-foreground)", fontSize: 11 },
+                }}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                allowDecimals={false}
+                domain={[0, "dataMax + 1"]}
+                label={{
+                  value: "Completions/day",
+                  angle: -90,
+                  position: "insideLeft",
+                  style: { fill: "var(--muted-foreground)", fontSize: 11 },
+                }}
               />
               <Bar
                 dataKey="value"

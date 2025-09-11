@@ -4,6 +4,7 @@ import { Menu, X, Loader2, Lock } from "lucide-react";
 import React, { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "~/components/ui/button";
+import ThemeToggle from "~/components/ui/theme-toggle";
 import { cn } from "~/lib/utils";
 import { config, isFeatureEnabled } from "../../../config";
 
@@ -186,6 +187,7 @@ export const Navbar = ({
                         )}
                       </Link>
                     </Button>
+                    <ThemeToggle size="sm" showLabelOn="never" />
                     <UserButton />
                   </div>
                 ) : authEnabled ? (
@@ -207,6 +209,7 @@ export const Navbar = ({
                         <span>Sign Up</span>
                       </Link>
                     </Button>
+                    <ThemeToggle size="sm" showLabelOn="never" />
                   </>
                 ) : (
                   // When auth is disabled, show a simple get started button

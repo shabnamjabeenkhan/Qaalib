@@ -5,7 +5,7 @@ Design components we need:
 
 - Landing page
   - Navbar
-  - background + Hero
+  - Hero + Video (so that they see exactly how they're going to be taught)
   - About Me Section (Experience & Proof of Impact)
     - Helped 100s of students etc. (https://bundui.io/components/count-animation)
   - Testimonials
@@ -19,6 +19,7 @@ Design components we need:
   - Checkbox button (optional)
   - Chart (use evilcharts)
   - Use a markdown editor (tiptap?) so that admins can edit the summary section of each module.
+  - Feedback modal after they complete a module (https://ui.lndev.me/components/feedback-interaction)
 
 Extra:
   - Custom loadig spinner to be used across the app between page loads

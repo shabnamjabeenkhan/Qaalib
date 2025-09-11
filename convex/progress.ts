@@ -309,7 +309,7 @@ export const dailyCompletions = query({
 
     const series: { date: string; completed: number }[] = [];
     let prevCompleted = baselineCompleted;
-    for (let i = days; i >= 0; i--) {
+    for (let i = 0; i <= days; i++) {
       const ts = start + i * dayMs;
       const k = dateKey(ts);
       const delta = deltaByDay[k] || 0;

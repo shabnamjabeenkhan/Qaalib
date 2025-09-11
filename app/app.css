@@ -410,9 +410,15 @@ img[loading="lazy"] {
   width: 10px;
   height: 10px;
   margin: 2px;
-  background-color: #fff;
+  /* Light theme default: black bars with white glow */
+  background-color: #000;
   box-shadow: 0 0 20px #fff;
   animation: loader_562 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+/* Dark theme override: white bars with white glow */
+.dark .nav-loader-overlay .loader-block {
+  background-color: #fff;
 }
 
 .nav-loader-overlay .loader-block:nth-child(1) { animation-delay: 0.1s; }
