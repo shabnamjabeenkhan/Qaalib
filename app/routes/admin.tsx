@@ -39,14 +39,18 @@ export default function AdminStandalone(_: Route.ComponentProps) {
 function ModuleRow({ id, title, selected, onClick, onRequestDelete }: { id: string; title: string; selected: boolean; onClick: (id: string) => void; onRequestDelete: (id: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
   const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    transform:
+      transform && typeof transform.y === "number"
+        ? `translate3d(0px, ${transform.y}px, 0)`
+        : undefined,
     transition,
+    width: "100%",
   };
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center justify-between gap-2 border rounded px-2 py-2 text-sm ${selected ? "bg-muted" : ""}`}
+      className={`flex items-center justify-between gap-2 border rounded px-2 py-2 text-sm w-full ${selected ? "bg-muted" : ""}`}
     >
       <button className="flex-1 text-left focus:outline-none focus-visible:outline-none ring-0" onClick={() => onClick(id)}>{title}</button>
       <div className="flex items-center gap-2">

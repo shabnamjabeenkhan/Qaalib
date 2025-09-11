@@ -97,7 +97,7 @@ export const Navbar = ({
     ? "/dashboard"
     : !loaderData?.isSignedIn
       ? "/sign-up"
-      : "/dashboard";
+      : "/admin";
 
   const dashboardText = "Dashboard";
 
