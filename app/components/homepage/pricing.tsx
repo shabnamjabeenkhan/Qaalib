@@ -92,7 +92,7 @@ export default function Pricing({ loaderData }: { loaderData: any }) {
             {error && <p className="text-red-500 mt-4 text-center">{error}</p>}
           </div>
         ) : (
-          <div className="mt-8 grid gap-6 md:mt-20 md:grid-cols-3 place-items-center">
+          <div className="mt-8 grid gap-6 md:mt-20 md:grid-cols-3 place-items-center justify-center">
             {loaderData.plans.items
               .sort((a: any, b: any) => {
                 const priceComparison = a.prices[0].amount - b.prices[0].amount;

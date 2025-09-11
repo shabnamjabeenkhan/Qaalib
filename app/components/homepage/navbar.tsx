@@ -131,7 +131,8 @@ export const Navbar = ({
                 className="flex items-center space-x-2 font-semibold text-xl text-muted-foreground"
                 prefetch="viewport"
               >
-                <img src="/kaizen-no-bg.png" alt="Qaalib Logo" className="w-18 h-18" />
+                {/* <img src="/kaizen-no-bg.png" alt="Qaalib Logo" className="w-18 h-18" /> */}
+                Qaalib
               </Link>
 
               <button
