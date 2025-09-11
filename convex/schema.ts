@@ -184,4 +184,12 @@ export default defineSchema({
   })
     .index("by_user", ["userId"]) 
     .index("by_user_module", ["userId", "moduleId"]),
+
+  // Per-user private notes for a module (HTML string from TipTap)
+  user_notes: defineTable({
+    userId: v.string(),
+    moduleId: v.id("modules"),
+    content: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_user_module", ["userId", "moduleId"]),
 });

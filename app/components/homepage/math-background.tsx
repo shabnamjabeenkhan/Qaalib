@@ -38,10 +38,17 @@ function randomBetween(min: number, max: number): number {
   return Math.random() * (max - min) + min;
 }
 
-export default function MathBackground({ density = 0.0015 }: { density?: number }) {
+export default function MathBackground({
+  density = 0.0015,
+  scope = "viewport",
+}: {
+  density?: number;
+  scope?: "viewport" | "parent";
+}) {
   // density is items per px^2; tuned below.
   const [items, setItems] = React.useState<MathEquationItem[]>([]);
   const [mounted, setMounted] = React.useState(false);
+  const layerRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     setMounted(true);
@@ -50,16 +57,22 @@ export default function MathBackground({ density = 0.0015 }: { density?: number 
   React.useEffect(() => {
     if (!mounted) return;
 
-    const width = window.innerWidth;
-    const height = Math.max(window.innerHeight, document.body.scrollHeight);
+    let width = window.innerWidth;
+    let height = Math.max(window.innerHeight, document.body.scrollHeight);
+
+    if (scope === "parent" && layerRef.current?.parentElement) {
+      const rect = layerRef.current.parentElement.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height || rect.width * 0.6;
+    }
 
     // Target count based on area; clamp for perf
-    const target = Math.min(220, Math.max(60, Math.round(width * height * density)));
+    const target = Math.min(180, Math.max(24, Math.round(width * height * density)));
 
     const next: MathEquationItem[] = [];
     for (let i = 0; i < target; i++) {
       const text = EQUATIONS[Math.floor(Math.random() * EQUATIONS.length)];
-      const fontSize = Math.round(randomBetween(13, 44));
+      const fontSize = Math.round(randomBetween(12, 42));
       const weight: 300 | 400 | 700 = [300, 400, 700][
         Math.floor(Math.random() * 3)
       ] as 300 | 400 | 700;
@@ -71,27 +84,31 @@ export default function MathBackground({ density = 0.0015 }: { density?: number 
         y: randomBetween(-2, 102),
         rotate: randomBetween(-30, 30),
         fontSize,
-        opacity: randomBetween(0.05, 0.12),
+        opacity: randomBetween(0.06, 0.14),
         weight,
       });
     }
 
     setItems(next);
 
+    let ro: ResizeObserver | undefined;
     const onResize = () => {
-      // Regenerate on resize after debounce
-      setItems([]);
-      const w = window.innerWidth;
-      const h = Math.max(window.innerHeight, document.body.scrollHeight);
-      const t = Math.min(220, Math.max(60, Math.round(w * h * density)));
+      if (!layerRef.current) return;
+      let w = window.innerWidth;
+      let h = Math.max(window.innerHeight, document.body.scrollHeight);
+      if (scope === "parent" && layerRef.current.parentElement) {
+        const r = layerRef.current.parentElement.getBoundingClientRect();
+        w = r.width;
+        h = r.height || r.width * 0.6;
+      }
+      const t = Math.min(180, Math.max(24, Math.round(w * h * density)));
       const regenerated: MathEquationItem[] = [];
       for (let i = 0; i < t; i++) {
         const text = EQUATIONS[Math.floor(Math.random() * EQUATIONS.length)];
-        const fontSize = Math.round(randomBetween(13, 44));
+        const fontSize = Math.round(randomBetween(12, 42));
         const weight: 300 | 400 | 700 = [300, 400, 700][
           Math.floor(Math.random() * 3)
         ] as 300 | 400 | 700;
-
         regenerated.push({
           id: i,
           text,
@@ -99,25 +116,27 @@ export default function MathBackground({ density = 0.0015 }: { density?: number 
           y: randomBetween(-2, 102),
           rotate: randomBetween(-30, 30),
           fontSize,
-          opacity: randomBetween(0.05, 0.12),
+          opacity: randomBetween(0.06, 0.14),
           weight,
         });
       }
       setItems(regenerated);
     };
 
-    let resizeTimer: number | undefined;
-    const handle = () => {
-      if (resizeTimer) window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(onResize, 250);
-    };
+    const handleWindowResize = () => window.setTimeout(onResize, 50);
 
-    window.addEventListener("resize", handle);
+    if (scope === "parent" && layerRef.current?.parentElement) {
+      ro = new ResizeObserver(() => onResize());
+      ro.observe(layerRef.current.parentElement);
+    } else {
+      window.addEventListener("resize", handleWindowResize);
+    }
+
     return () => {
-      window.removeEventListener("resize", handle);
-      if (resizeTimer) window.clearTimeout(resizeTimer);
+      if (ro && layerRef.current?.parentElement) ro.unobserve(layerRef.current.parentElement);
+      window.removeEventListener("resize", handleWindowResize);
     };
-  }, [mounted, density]);
+  }, [mounted, density, scope]);
 
   // Render nothing on server to avoid hydration mismatch
   if (!mounted) return null;
@@ -125,60 +144,35 @@ export default function MathBackground({ density = 0.0015 }: { density?: number 
   const commonHandStyle: React.CSSProperties = {
     fontFamily: 'Kalam, "Comic Sans MS", "Segoe Script", cursive',
     letterSpacing: "0.5px",
+    color: "rgba(0,0,0,0.22)", // black, works in both light and dark
   };
 
   return (
     <div
+      ref={layerRef}
       aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+      style={{ zIndex: 1 }}
     >
-      {/* Light mode layer */}
-      <div className="absolute inset-0 block dark:hidden">
-        {items.map((it) => (
-          <span
-            key={`l-${it.id}`}
-            style={{
-              position: "absolute",
-              left: `${it.x}%`,
-              top: `${it.y}%`,
-              transform: `rotate(${it.rotate}deg)`,
-              fontSize: `${it.fontSize}px`,
-              fontWeight: it.weight,
-              color: "rgba(0,0,0,0.14)",
-              opacity: it.opacity,
-              whiteSpace: "nowrap",
-              textShadow: "0.5px 0.5px 0 rgba(0,0,0,0.06)",
-              ...commonHandStyle,
-            }}
-          >
-            {it.text}
-          </span>
-        ))}
-      </div>
-
-      {/* Dark mode layer */}
-      <div className="absolute inset-0 hidden dark:block">
-        {items.map((it) => (
-          <span
-            key={`d-${it.id}`}
-            style={{
-              position: "absolute",
-              left: `${it.x}%`,
-              top: `${it.y}%`,
-              transform: `rotate(${it.rotate}deg)`,
-              fontSize: `${it.fontSize}px`,
-              fontWeight: it.weight,
-              color: "rgba(255,255,255,0.22)",
-              opacity: it.opacity,
-              whiteSpace: "nowrap",
-              textShadow: "0.5px 0.5px 0 rgba(0,0,0,0.15)",
-              ...commonHandStyle,
-            }}
-          >
-            {it.text}
-          </span>
-        ))}
-      </div>
+      {items.map((it) => (
+        <span
+          key={it.id}
+          style={{
+            position: "absolute",
+            left: `${it.x}%`,
+            top: `${it.y}%`,
+            transform: `rotate(${it.rotate}deg)`,
+            fontSize: `${it.fontSize}px`,
+            fontWeight: it.weight,
+            opacity: it.opacity,
+            whiteSpace: "nowrap",
+            textShadow: "0.5px 0.5px 0 rgba(0,0,0,0.06)",
+            ...commonHandStyle,
+          }}
+        >
+          {it.text}
+        </span>
+      ))}
     </div>
   );
 }

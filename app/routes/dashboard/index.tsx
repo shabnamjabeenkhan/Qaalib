@@ -5,10 +5,12 @@ import { isFeatureEnabled, isServiceEnabled } from "../../../config";
 import { useUser } from "@clerk/react-router";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useQuery } from "convex/react";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
+import { useAuth } from "@clerk/react-router";
+import RichTextEditor from "~/components/admin/RichTextEditor";
 import { BorderTrail } from "~/components/ui/border-trail";
 import { useI18n } from "~/lib/i18n";
 
@@ -285,6 +287,15 @@ function MainLearningPanel() {
   const isLoadingVideo = slug !== undefined ? data === undefined : false;
   const videoId = data?.video?._id;
   const vResources = useQuery(api.resources.listWithUrls as any, videoId ? { ownerType: "video", ownerId: videoId } as any : undefined);
+  const studentNotes = useQuery(api.resources.getUserNotes as any, selectedModule ? ({ moduleId: selectedModule._id } as any) : undefined);
+  const upsertNotes = useMutation(api.resources.upsertUserNotes as any);
+  const { isSignedIn } = useAuth();
+  const [notesDraft, setNotesDraft] = useState<string>("");
+  const [savingNotes, setSavingNotes] = useState(false);
+
+  useEffect(() => {
+    setNotesDraft(studentNotes?.content || "");
+  }, [studentNotes?.content]);
 
   // Completion state & toggle (syncs with sidebar)
   const progress = useQuery(api.progress.list, {} as any) || [];
@@ -374,14 +385,38 @@ function MainLearningPanel() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">{t("dash.notes")}</CardTitle></CardHeader>
           <CardContent>
-            {data === undefined ? (
+            {!selectedModule ? (
+              <div className="text-sm text-muted-foreground">{t("dash.selectModule")}</div>
+            ) : studentNotes === undefined ? (
               <div className="space-y-2">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-4 w-5/6" />
                 ))}
               </div>
+            ) : isSignedIn ? (
+              <div className="space-y-2">
+                <RichTextEditor
+                  value={notesDraft}
+                  onChange={(html) => setNotesDraft(html)}
+                  placeholder={t("dash.addNotes")}
+                  heightClass="min-h-40"
+                />
+                <div className="flex justify-end">
+                  <button
+                    className="border rounded px-3 py-1 text-sm disabled:opacity-60"
+                    disabled={savingNotes}
+                    onClick={async () => {
+                      setSavingNotes(true);
+                      try { await upsertNotes({ moduleId: selectedModule!._id, content: notesDraft } as any); }
+                      finally { setSavingNotes(false); }
+                    }}
+                  >
+                    {savingNotes ? t("dash.saving") : t("dash.save")}
+                  </button>
+                </div>
+              </div>
             ) : (
-              <div className="prose prose-sm text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: (data?.video as any)?.notes || "" }} />
+              <div className="prose prose-sm text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: studentNotes?.content || "" }} />
             )}
           </CardContent>
         </Card>

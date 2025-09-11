@@ -73,4 +73,38 @@ export const updateResource = mutation({
   },
 });
 
+// User private notes per module
+export const getUserNotes = query({
+  args: { moduleId: v.id("modules") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    const userId = identity.subject;
+    return await ctx.db
+      .query("user_notes")
+      .withIndex("by_user_module", (q) => q.eq("userId", userId).eq("moduleId", args.moduleId))
+      .first();
+  },
+});
+
+export const upsertUserNotes = mutation({
+  args: { moduleId: v.id("modules"), content: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+    const userId = identity.subject;
+    const existing = await ctx.db
+      .query("user_notes")
+      .withIndex("by_user_module", (q) => q.eq("userId", userId).eq("moduleId", args.moduleId))
+      .first();
+    const now = Date.now();
+    if (!existing) {
+      const id = await ctx.db.insert("user_notes", { userId, moduleId: args.moduleId as any, content: args.content, updatedAt: now });
+      return id;
+    }
+    await ctx.db.patch(existing._id, { content: args.content, updatedAt: now });
+    return existing._id;
+  },
+});
+
 
