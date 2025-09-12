@@ -107,8 +107,8 @@ export const links: Route.LinksFunction = () => [
   // Icon
   {
     rel: "icon",
-    type: "image/png",
-    href: "/kaizen-favicon.png",
+    type: "image/svg+xml",
+    href: "/qaalib.svg",
   },
 ];
 

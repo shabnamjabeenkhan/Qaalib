@@ -67,7 +67,7 @@ const en: Dictionary = {
   "faq.q2": "Is the teaching bilingual?",
   "faq.a2": "Yes. Every concept is explained in both English and Somali so students fully understand, and parents can follow progress.",
   "faq.q3": "How do subscriptions and refunds work?",
-  "faq.a3": "Monthly subscription with cancel-anytime. If you experience a billing issue, contact support within 7 days for help.",
+  "faq.a3": "Monthly or Yearly subscription with cancel-anytime. If you experience a billing issue, contact support within 7 days for help.",
   "faq.q4": "How will parents get notified about progress?",
   "faq.a4": "Parents can receive email updates about completed lessons and quiz results. SMS/WhatsApp alerts are coming soon.",
   "faq.q5": "What’s included in the plan?",
@@ -181,7 +181,7 @@ const en: Dictionary = {
   "about.students": "Students supported",
   "about.bilingual": "Bilingual",
   "about.langs": "English & Somali",
-  "about.p1": "Assalaamu 'alaykum. My name is [Tutor Name]. I have over 18 years of experience helping hundreds of students pass their GCSE/IGCSE Maths exams with confidence. I explain every concept step-by-step in both English and Somali so nothing gets lost in translation.",
+  "about.p1": "Assalaamu 'alaykum. My name is Mahamood Ismail. I have over 18 years of experience helping hundreds of students pass their GCSE/IGCSE Maths exams with confidence. I explain every concept step-by-step in both English and Somali so nothing gets lost in translation.",
   "about.p2": "I focus on understanding first, then exam technique—bridging language gaps so you learn faster and retain more.",
 };
 
