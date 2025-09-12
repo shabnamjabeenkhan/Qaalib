@@ -110,6 +110,30 @@ export const links: Route.LinksFunction = () => [
     type: "image/svg+xml",
     href: "/qaalib.svg",
   },
+  // PNG fallbacks
+  {
+    rel: "icon",
+    type: "image/png",
+    sizes: "32x32",
+    href: "/kaizen-favicon/favicon-32x32.png",
+  },
+  {
+    rel: "icon",
+    type: "image/png",
+    sizes: "16x16",
+    href: "/kaizen-favicon/favicon-16x16.png",
+  },
+  // Apple touch icon
+  {
+    rel: "apple-touch-icon",
+    sizes: "180x180",
+    href: "/kaizen-favicon/apple-touch-icon.png",
+  },
+  // Web app manifest (if installed)
+  {
+    rel: "manifest",
+    href: "/kaizen-favicon/site.webmanifest",
+  },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
