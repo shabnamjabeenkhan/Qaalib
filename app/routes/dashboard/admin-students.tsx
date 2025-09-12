@@ -1,6 +1,5 @@
 import type { Route } from "./+types/admin-students";
 import { useUser } from "@clerk/react-router";
-import { useNavigate } from "react-router";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Badge } from "~/components/ui/badge";
@@ -18,15 +17,7 @@ import {
 import { useMemo, useState } from "react";
 import { Link, href } from "react-router";
 
-export async function loader(args: Route.LoaderArgs) {
-  const { getAuth } = await import("@clerk/react-router/ssr.server");
-  const { redirect } = await import("react-router");
-  const auth = await getAuth(args);
-  if (!auth.userId) {
-    throw redirect("/sign-in");
-  }
-  return {};
-}
+// No server loader required; auth is handled globally and in component guard
 
 function formatPercent(n?: number | null) {
   if (n == null || !isFinite(n)) return "—";
@@ -43,21 +34,32 @@ function formatEta(iso?: string | null, days?: number | null) {
 
 export default function AdminStudents(_: Route.ComponentProps) {
   const { user, isLoaded } = useUser();
-  const navigate = useNavigate();
-  const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
-  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const userEmail = String(user?.primaryEmailAddress?.emailAddress || "").toLowerCase();
+  const isAdmin = !!userEmail && adminEmails.includes(userEmail);
   const data = useQuery(api.progress.adminStudents, {} as any);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
-  if (!isLoaded) return null;
+  if (!isLoaded) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="text-sm text-muted-foreground">Loading…</div>
+      </div>
+    );
+  }
 
   if (!isAdmin) {
-    if (typeof window !== "undefined") {
-      queueMicrotask(() => navigate("/dashboard", { replace: true }));
-    }
-    return null;
+    return (
+      <div className="container mx-auto p-6">
+        <div className="text-sm">Not authorized.</div>
+      </div>
+    );
   }
 
   const allRows = useMemo(() => {

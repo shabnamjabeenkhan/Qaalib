@@ -23,8 +23,12 @@ export default function Onboarding() {
   const navigate = useNavigate();
   const { isSignedIn } = useAuth();
   const { user } = useUser();
-  const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
-  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && adminEmails.includes(user.primaryEmailAddress.emailAddress.toLowerCase());
 
   const profile = useQuery(api.profiles.get, {} as any);
   const saveProfile = useMutation(api.profiles.upsertOnboarding);

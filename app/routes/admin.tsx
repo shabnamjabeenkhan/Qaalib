@@ -18,6 +18,7 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { FileUpload } from "~/components/ui/file-upload";
+import { Lock, ChevronDown } from "lucide-react";
 
 export async function loader(args: Route.LoaderArgs) {
   const { getAuth } = await import("@clerk/react-router/ssr.server");
@@ -31,9 +32,13 @@ export async function loader(args: Route.LoaderArgs) {
 export default function AdminStandalone(_: Route.ComponentProps) {
   const { user, isLoaded } = useUser();
   const navigate = useNavigate();
-  const adminEmail = ((import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech").toLowerCase();
   const userEmail = (user?.primaryEmailAddress?.emailAddress || "").toLowerCase();
-  const isAdmin = !!userEmail && userEmail === adminEmail;
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdmin = !!userEmail && adminEmails.includes(userEmail);
 
   if (!isLoaded) return null;
 
@@ -79,6 +84,9 @@ function ModuleRow({ id, title, free, selected, onClick, onRequestDelete }: { id
           {free ? (
             <span className="rounded-full bg-green-100 text-green-800 border border-green-200 text-[10px] px-2 py-0.5">Free</span>
           ) : null}
+          {!free ? (
+            <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Locked" />
+          ) : null}
         </span>
       </button>
       <div className="flex items-center gap-2">
@@ -94,7 +102,28 @@ function ModulesSortableList({ modules, selectedId, onSelect, onReorder, onDelet
   const [items, setItems] = useState(modules.map((m) => m.id));
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [showScrollCue, setShowScrollCue] = useState(false);
   useEffect(() => { setItems(modules.map((m) => m.id)); }, [modules]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      const canScroll = el.scrollHeight > el.clientHeight + 2;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+      setShowScrollCue(canScroll && !atBottom);
+    };
+    update();
+    const onScroll = () => update();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", update);
+    const id = requestAnimationFrame(update);
+    return () => {
+      el.removeEventListener("scroll", onScroll as any);
+      window.removeEventListener("resize", update);
+      cancelAnimationFrame(id);
+    };
+  }, [items.length]);
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -108,11 +137,21 @@ function ModulesSortableList({ modules, selectedId, onSelect, onReorder, onDelet
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={items} strategy={verticalListSortingStrategy}>
-        <div className="space-y-2 max-h-64 overflow-auto">
-          {items.map((id) => {
-            const m = mapById.get(id)!;
-            return <ModuleRow key={id} id={id} title={m.title} free={m.free} selected={selectedId === id} onClick={onSelect} onRequestDelete={(rid) => setConfirmId(rid)} />;
-          })}
+        <div className="relative">
+          <div ref={scrollRef} className="space-y-2 max-h-64 overflow-auto">
+            {items.map((id) => {
+              const m = mapById.get(id)!;
+              return <ModuleRow key={id} id={id} title={m.title} free={m.free} selected={selectedId === id} onClick={onSelect} onRequestDelete={(rid) => setConfirmId(rid)} />;
+            })}
+          </div>
+          {showScrollCue ? (
+            <>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent z-10" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-1 z-20 flex justify-center">
+                <ChevronDown className="h-4 w-4 text-muted-foreground animate-bounce" />
+              </div>
+            </>
+          ) : null}
         </div>
       </SortableContext>
       <Dialog open={!!confirmId} onOpenChange={(o) => !o && setConfirmId(null)}>
@@ -456,17 +495,7 @@ function AdminSplitView() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Notes (public)</CardTitle></CardHeader>
-          <CardContent>
-            <RichTextEditor
-              value={notes}
-              onChange={(html) => { setNotes(html); saveMetadataDebounced({ notes: html }); }}
-              placeholder="Write notes…"
-              heightClass="min-h-48"
-            />
-          </CardContent>
-        </Card>
+        {/* Notes editor removed – students manage their own notes on their dashboard */}
 
 
         {showUploadPdf && (
@@ -526,7 +555,7 @@ function AdminSplitView() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">Summary</CardTitle></CardHeader>
           <CardContent>
-            <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: summary || "" }} />
+            <div className="tiptap max-w-none" dangerouslySetInnerHTML={{ __html: summary || "" }} />
           </CardContent>
         </Card>
         )}
@@ -535,7 +564,7 @@ function AdminSplitView() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">Notes</CardTitle></CardHeader>
           <CardContent>
-            <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: notes || "" }} />
+            <div className="tiptap max-w-none" dangerouslySetInnerHTML={{ __html: notes || "" }} />
           </CardContent>
         </Card>
         )}

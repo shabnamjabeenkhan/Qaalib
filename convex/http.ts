@@ -5,8 +5,9 @@ import { openai } from "@ai-sdk/openai";
 import { streamText } from "ai";
 
 import { resend } from "./sendEmails";
+import { withHttpErrorLogging } from "./logging";
 
-export const chat = httpAction(async (ctx, req) => {
+export const chat = httpAction(withHttpErrorLogging("http.chat", async (ctx, req) => {
   // Extract the `messages` from the body of the request
   const { messages } = await req.json();
 
@@ -30,7 +31,7 @@ export const chat = httpAction(async (ctx, req) => {
       Vary: "origin",
     },
   });
-});
+}));
 
 const http = httpRouter();
 
@@ -43,7 +44,7 @@ http.route({
 http.route({
   path: "/api/chat",
   method: "OPTIONS",
-  handler: httpAction(async (_, request) => {
+  handler: httpAction(withHttpErrorLogging("http.chatOptions", async (_, request) => {
     // Make sure the necessary headers are present
     // for this to be a valid pre-flight request
     const headers = request.headers;
@@ -64,13 +65,13 @@ http.route({
     } else {
       return new Response();
     }
-  }),
+  })),
 });
 
 http.route({
   path: "/api/auth/webhook",
   method: "POST",
-  handler: httpAction(async (_, request) => {
+  handler: httpAction(withHttpErrorLogging("http.authWebhookOptions", async (_, request) => {
     // Make sure the necessary headers are present
     // for this to be a valid pre-flight request
     const headers = request.headers;
@@ -91,7 +92,7 @@ http.route({
     } else {
       return new Response();
     }
-  }),
+  })),
 });
 
 http.route({
@@ -103,9 +104,9 @@ http.route({
 http.route({
   path: "/resend-webhook",
   method: "POST",
-  handler: httpAction(async (ctx, req) => {
+  handler: httpAction(withHttpErrorLogging("http.resendWebhook", async (ctx, req) => {
     return await resend.handleResendEventWebhook(ctx, req);
-  }),
+  })),
 });
 
 // Log that routes are configured

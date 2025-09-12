@@ -11,9 +11,13 @@ export default function PostSignupRedirect() {
   const navigate = useNavigate();
   const { isSignedIn, isLoaded } = useAuth();
   const { user } = useUser();
-  const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
   const email = user?.primaryEmailAddress?.emailAddress;
-  const isAdmin = !!email && email === adminEmail;
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdmin = !!email && adminEmails.includes(email.toLowerCase());
 
   useEffect(() => {
     if (!isLoaded) return;

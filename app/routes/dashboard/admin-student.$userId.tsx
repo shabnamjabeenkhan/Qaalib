@@ -19,8 +19,12 @@ export async function loader(args: Route.LoaderArgs) {
 
 export default function AdminStudentDetail({ params }: Route.ComponentProps) {
   const { user, isLoaded } = useUser();
-  const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
-  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && adminEmails.includes(user.primaryEmailAddress.emailAddress.toLowerCase());
 
   const detail = useQuery(api.progress.adminStudentDetail, { userId: params.userId } as any);
   const daily = useQuery(api.progress.adminDailyCompletions, { userId: params.userId, days: 30 } as any);

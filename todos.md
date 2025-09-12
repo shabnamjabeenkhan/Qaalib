@@ -1,4 +1,3 @@
-[] Fix the tip-tap editor container-make sure it's actually working (the markdown and in the preview) and actually rendering in the admin in the students dashboard as well (make sure it's fixed)
 [] Make sure everything is mobile responsive (landing page, student dashboard, admin dashboard)
 [] Create a logo for them + remove OG image + use a good favicon.
 

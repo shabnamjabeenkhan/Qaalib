@@ -1,19 +1,20 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { withErrorLogging } from "./logging";
 
 export const get = query({
   args: {},
-  handler: async (ctx) => {
+  handler: withErrorLogging("profiles.get", async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
 
     const profile = await ctx.db
       .query("profiles")
-      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .withIndex("by_user", (q: any) => q.eq("userId", identity.subject))
       .unique();
 
     return profile;
-  },
+  }),
 });
 
 export const upsertOnboarding = mutation({
@@ -23,13 +24,13 @@ export const upsertOnboarding = mutation({
     phone: v.optional(v.string()),
     smsOptIn: v.optional(v.boolean()),
   },
-  handler: async (ctx, args) => {
+  handler: withErrorLogging("profiles.upsertOnboarding", async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
 
     const existing = await ctx.db
       .query("profiles")
-      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .withIndex("by_user", (q: any) => q.eq("userId", identity.subject))
       .unique();
 
     const payload = {
@@ -49,7 +50,7 @@ export const upsertOnboarding = mutation({
 
     const id = await ctx.db.insert("profiles", payload as any);
     return await ctx.db.get(id);
-  },
+  }),
 });
 
 

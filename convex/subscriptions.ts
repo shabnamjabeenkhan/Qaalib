@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { Webhook, WebhookVerificationError } from "standardwebhooks";
 import { api } from "./_generated/api";
 import { action, httpAction, mutation, query } from "./_generated/server";
+import { withErrorLogging, withHttpErrorLogging } from "./logging";
 
 const createCheckout = async ({
   customerEmail,
@@ -70,7 +71,7 @@ const createCheckout = async ({
 };
 
 export const getAvailablePlansQuery = action({
-  handler: async (ctx) => {
+  handler: withErrorLogging("subscriptions.getAvailablePlansQuery", async (ctx) => {
     try {
       if (!process.env.POLAR_ACCESS_TOKEN || !process.env.POLAR_ORGANIZATION_ID) {
         return { items: [], disabled: true, reason: "Polar not configured" };
@@ -108,11 +109,11 @@ export const getAvailablePlansQuery = action({
       console.error("getAvailablePlansQuery action failed", error);
       return { items: [], error: "Failed to load plans" };
     }
-  },
+  }),
 });
 
 export const getAvailablePlans = action({
-  handler: async (ctx) => {
+  handler: withErrorLogging("subscriptions.getAvailablePlans", async (ctx) => {
     const polar = new Polar({
       server: (process.env.POLAR_SERVER as "sandbox" | "production") || "sandbox",
       accessToken: process.env.POLAR_ACCESS_TOKEN,
@@ -141,14 +142,14 @@ export const getAvailablePlans = action({
       items: cleanedItems,
       pagination: result.pagination,
     };
-  },
+  }),
 });
 
 export const createCheckoutSession = action({
   args: {
     priceId: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: withErrorLogging("subscriptions.createCheckoutSession", async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new Error("Not authenticated");
@@ -161,7 +162,7 @@ export const createCheckoutSession = action({
 
     // If user doesn't exist, create them
     if (!user) {
-      user = await ctx.runMutation(api.users.upsertUser);
+      user = await ctx.runMutation(api.users.upsertUser, {} as any);
 
       if (!user) {
         throw new Error("Failed to create user");
@@ -178,14 +179,14 @@ export const createCheckoutSession = action({
     });
 
     return checkout.url;
-  },
+  }),
 });
 
 export const checkUserSubscriptionStatus = query({
   args: {
     userId: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: withErrorLogging("subscriptions.checkUserSubscriptionStatus", async (ctx, args) => {
     let tokenIdentifier: string;
 
     if (args.userId) {
@@ -202,7 +203,7 @@ export const checkUserSubscriptionStatus = query({
 
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", tokenIdentifier))
+      .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", tokenIdentifier))
       .unique();
 
     if (!user) {
@@ -211,33 +212,33 @@ export const checkUserSubscriptionStatus = query({
 
     const subscription = await ctx.db
       .query("subscriptions")
-      .withIndex("userId", (q) => q.eq("userId", user.tokenIdentifier))
+      .withIndex("userId", (q: any) => q.eq("userId", user.tokenIdentifier))
       .first();
 
     const hasActiveSubscription = subscription?.status === "active";
     return { hasActiveSubscription };
-  },
+  }),
 });
 
 export const checkUserSubscriptionStatusByClerkId = query({
   args: {
     clerkUserId: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: withErrorLogging("subscriptions.checkUserSubscriptionStatusByClerkId", async (ctx, args) => {
     // Find user by Clerk user ID (this assumes the tokenIdentifier contains the Clerk user ID)
     // In Clerk, the subject is typically in the format "user_xxxxx" where xxxxx is the Clerk user ID
     const tokenIdentifier = `user_${args.clerkUserId}`;
 
     let user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", tokenIdentifier))
+      .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", tokenIdentifier))
       .unique();
 
     // If not found with user_ prefix, try the raw userId
     if (!user) {
       user = await ctx.db
         .query("users")
-        .withIndex("by_token", (q) => q.eq("tokenIdentifier", args.clerkUserId))
+        .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", args.clerkUserId))
         .unique();
     }
 
@@ -247,16 +248,16 @@ export const checkUserSubscriptionStatusByClerkId = query({
 
     const subscription = await ctx.db
       .query("subscriptions")
-      .withIndex("userId", (q) => q.eq("userId", user?.tokenIdentifier))
+      .withIndex("userId", (q: any) => q.eq("userId", user?.tokenIdentifier))
       .first();
 
     const hasActiveSubscription = subscription?.status === "active";
     return { hasActiveSubscription };
-  },
+  }),
 });
 
 export const fetchUserSubscription = query({
-  handler: async (ctx) => {
+  handler: withErrorLogging("subscriptions.fetchUserSubscription", async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
 
     if (!identity) {
@@ -265,7 +266,7 @@ export const fetchUserSubscription = query({
 
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.subject))
+      .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", identity.subject))
       .unique();
 
     if (!user) {
@@ -274,11 +275,11 @@ export const fetchUserSubscription = query({
 
     const subscription = await ctx.db
       .query("subscriptions")
-      .withIndex("userId", (q) => q.eq("userId", user.tokenIdentifier))
+      .withIndex("userId", (q: any) => q.eq("userId", user.tokenIdentifier))
       .first();
 
     return subscription;
-  },
+  }),
 });
 
 export const handleWebhookEvent = mutation({
@@ -286,7 +287,7 @@ export const handleWebhookEvent = mutation({
     body: v.any(),
     webhookId: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: withErrorLogging("subscriptions.handleWebhookEvent", async (ctx, args) => {
     // Extract event type from webhook payload
     const eventType = args.body.type;
     // Polar sends the unique event ID in the `webhook-id` header, not in the body
@@ -296,7 +297,7 @@ export const handleWebhookEvent = mutation({
     const existingWebhook = webhookId
       ? await ctx.db
       .query("webhookEvents")
-      .withIndex("by_webhook_id", (q) => q.eq("webhookId", webhookId))
+      .withIndex("by_webhook_id", (q: any) => q.eq("webhookId", webhookId))
       .first()
       : null;
 
@@ -365,7 +366,7 @@ export const handleWebhookEvent = mutation({
         // Find existing subscription
         const existingSub = await ctx.db
           .query("subscriptions")
-          .withIndex("polarId", (q) => q.eq("polarId", args.body.data.id))
+          .withIndex("polarId", (q: any) => q.eq("polarId", args.body.data.id))
           .first();
 
         if (existingSub) {
@@ -389,7 +390,7 @@ export const handleWebhookEvent = mutation({
         // Find and update subscription
         const activeSub = await ctx.db
           .query("subscriptions")
-          .withIndex("polarId", (q) => q.eq("polarId", args.body.data.id))
+          .withIndex("polarId", (q: any) => q.eq("polarId", args.body.data.id))
           .first();
 
         if (activeSub) {
@@ -404,7 +405,7 @@ export const handleWebhookEvent = mutation({
         // Find and update subscription
         const canceledSub = await ctx.db
           .query("subscriptions")
-          .withIndex("polarId", (q) => q.eq("polarId", args.body.data.id))
+          .withIndex("polarId", (q: any) => q.eq("polarId", args.body.data.id))
           .first();
 
         if (canceledSub) {
@@ -425,7 +426,7 @@ export const handleWebhookEvent = mutation({
         // Find and update subscription
         const uncanceledSub = await ctx.db
           .query("subscriptions")
-          .withIndex("polarId", (q) => q.eq("polarId", args.body.data.id))
+          .withIndex("polarId", (q: any) => q.eq("polarId", args.body.data.id))
           .first();
 
         if (uncanceledSub) {
@@ -443,7 +444,7 @@ export const handleWebhookEvent = mutation({
         // Find and update subscription
         const revokedSub = await ctx.db
           .query("subscriptions")
-          .withIndex("polarId", (q) => q.eq("polarId", args.body.data.id))
+          .withIndex("polarId", (q: any) => q.eq("polarId", args.body.data.id))
           .first();
 
         if (revokedSub) {
@@ -486,7 +487,7 @@ export const handleWebhookEvent = mutation({
       console.error("❌ Webhook processing failed:", error);
       throw error; // Re-throw to trigger Convex retry logic
     }
-  },
+  }),
 });
 
 // Use our own validation similar to validateEvent from @polar-sh/sdk/webhooks
@@ -501,7 +502,7 @@ const validateEvent = (
   webhook.verify(body, headers);
 };
 
-export const paymentWebhook = httpAction(async (ctx, request) => {
+export const paymentWebhook = httpAction(withHttpErrorLogging("subscriptions.paymentWebhook", async (ctx, request) => {
   try {
     console.log("🔗 Webhook received at:", new Date().toISOString());
     
@@ -574,10 +575,10 @@ export const paymentWebhook = httpAction(async (ctx, request) => {
       },
     });
   }
-});
+}));
 
 export const createCustomerPortalUrl = action({
-  handler: async (ctx, args: { customerId: string }) => {
+  handler: withErrorLogging("subscriptions.createCustomerPortalUrl", async (ctx, args: { customerId: string }) => {
     const polar = new Polar({
       server: (process.env.POLAR_SERVER as "sandbox" | "production") || "sandbox",
       accessToken: process.env.POLAR_ACCESS_TOKEN,
@@ -594,5 +595,5 @@ export const createCustomerPortalUrl = action({
       console.error("Error creating customer session:", error);
       throw new Error("Failed to create customer session");
     }
-  },
+  }),
 });

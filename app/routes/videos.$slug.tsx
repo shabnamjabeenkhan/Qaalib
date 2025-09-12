@@ -23,7 +23,7 @@ export default function VideoDetail({ loaderData }: Route.ComponentProps) {
         <div>No video asset attached yet.</div>
       )}
       {data.video.description && (
-        <p className="text-muted-foreground">{data.video.description}</p>
+        <div className="tiptap text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: data.video.description }} />
       )}
       <div>
         <h2 className="text-lg font-semibold">Resources</h2>

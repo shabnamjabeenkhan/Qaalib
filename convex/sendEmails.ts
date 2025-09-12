@@ -2,6 +2,7 @@ import { components, internal } from "./_generated/api";
 import { Resend, vEmailId, vEmailEvent } from "@convex-dev/resend";
 import { internalMutation, action } from "./_generated/server";
 import { v } from "convex/values";
+import { withErrorLogging } from "./logging";
 
 export const resend: Resend = new Resend(components.resend, {
   onEmailEvent: internal.sendEmails.handleEmailEvent,
@@ -13,15 +14,15 @@ export const handleEmailEvent = internalMutation({
     id: vEmailId,
     event: vEmailEvent,
   },
-  handler: async (ctx, args) => {
+  handler: withErrorLogging("sendEmails.handleEmailEvent", async (ctx, args) => {
     console.log("Email event received:", args.id, args.event);
     // Handle email events here (deliveries, bounces, etc.)
     // You can update your database or trigger other actions based on the event
-  },
+  }),
 });
 
 export const sendTestEmail = internalMutation({
-  handler: async (ctx) => {
+  handler: withErrorLogging("sendEmails.sendTestEmail", async (ctx) => {
     await resend.sendEmail(
       ctx,
       "Test <test@mydomain.com>",
@@ -29,7 +30,7 @@ export const sendTestEmail = internalMutation({
       "Test Email from Qaalib",
       "This is a test email from your Qaalib app!"
     );
-  },
+  }),
 });
 
 export const sendTestEmailToAddress = action({
@@ -38,7 +39,7 @@ export const sendTestEmailToAddress = action({
     subject: v.optional(v.string()),
     message: v.optional(v.string())
   },
-  handler: async (ctx, { toEmail, subject, message }) => {
+  handler: withErrorLogging("sendEmails.sendTestEmailToAddress", async (ctx, { toEmail, subject, message }) => {
     // Check if user is authenticated
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
@@ -62,12 +63,12 @@ export const sendTestEmailToAddress = action({
       console.error("Failed to send test email:", error);
       throw new Error("Failed to send test email. Check your email configuration.");
     }
-  },
+  }),
 });
 
 export const sendWelcomeEmail = internalMutation({
   args: { email: v.string(), name: v.string() },
-  handler: async (ctx, { email, name }) => {
+  handler: withErrorLogging("sendEmails.sendWelcomeEmail", async (ctx, { email, name }) => {
     const fromEmail = process.env.SENDER_EMAIL || "welcome@resend.dev";
     const companyName = process.env.COMPANY_NAME || "Qaalib";
     
@@ -78,5 +79,5 @@ export const sendWelcomeEmail = internalMutation({
       `Welcome to ${companyName}, ${name}!`,
       `<h1>Welcome aboard, ${name}!</h1><p>We're excited to have you with us at ${companyName}.</p>`
     );
-  },
+  }),
 }); 

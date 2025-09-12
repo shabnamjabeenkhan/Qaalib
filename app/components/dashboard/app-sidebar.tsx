@@ -49,8 +49,12 @@ export function AppSidebar({
   const seedModules = useMutation(api.modules.seedPlaceholders);
   const [optimisticCompleted, setOptimisticCompleted] = useState<Record<string, boolean>>({});
   const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
-  const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
-  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && adminEmails.includes(user.primaryEmailAddress.emailAddress.toLowerCase());
   // Auto-seed placeholders globally (one-shot on first viewer) to visualize long module list
   const seededRef = useRef(false);
   useEffect(() => {

@@ -20,8 +20,12 @@ export default function Page() {
   const { t } = useI18n();
   const emailEnabled = isFeatureEnabled('email') && isServiceEnabled('resend');
   const { user } = useUser();
-  const adminEmail = (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech";
-  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && user.primaryEmailAddress.emailAddress === adminEmail;
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdmin = !!user?.primaryEmailAddress?.emailAddress && adminEmails.includes(user.primaryEmailAddress.emailAddress.toLowerCase());
 
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : "");
   const selectedModuleSlug = params.get('module') || undefined;
@@ -481,7 +485,7 @@ function MainLearningPanel() {
                 <Skeleton className="h-4 w-2/3" />
               </div>
             ) : (
-              <div className="prose prose-sm text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: data?.video?.description || "" }} />
+              <div className="tiptap text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: data?.video?.description || "" }} />
             )}
           </CardContent>
         </Card>
@@ -521,7 +525,7 @@ function MainLearningPanel() {
                 </div>
               </div>
             ) : (
-              <div className="prose prose-sm text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: studentNotes?.content || "" }} />
+              <div className="tiptap text-muted-foreground max-w-none" dangerouslySetInnerHTML={{ __html: studentNotes?.content || "" }} />
             )}
           </CardContent>
         </Card>

@@ -97,14 +97,18 @@ export const Navbar = ({
   // Simple computations don't need useMemo
   const authEnabled = isFeatureEnabled('auth') && config.ui.showAuth;
   const { user } = useUser();
-  const adminEmail = ((import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech").toLowerCase();
   const email = (user?.primaryEmailAddress?.emailAddress || "").toLowerCase();
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech";
+  const adminEmails = String(adminEmailsRaw)
+    .split(/[;,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
 
   const dashboardLink = !authEnabled
     ? "/dashboard"
     : !loaderData?.isSignedIn
       ? "/sign-up"
-      : email === adminEmail
+      : adminEmails.includes(email)
         ? "/admin"
         : "/dashboard";
 
@@ -115,7 +119,7 @@ export const Navbar = ({
     <header>
       <nav
         data-state={menuState && "active"}
-        className="fixed z-50 w-full px-2"
+        className="fixed z-40 w-full px-2"
       >
         <div
           className={cn(

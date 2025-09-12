@@ -9,6 +9,7 @@
  */
 
 import type * as http from "../http.js";
+import type * as logging from "../logging.js";
 import type * as modules from "../modules.js";
 import type * as profiles from "../profiles.js";
 import type * as progress from "../progress.js";
@@ -34,6 +35,7 @@ import type {
  */
 declare const fullApi: ApiFromModules<{
   http: typeof http;
+  logging: typeof logging;
   modules: typeof modules;
   profiles: typeof profiles;
   progress: typeof progress;
