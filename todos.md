@@ -1,5 +1,5 @@
-[] Make sure everything is mobile responsive (landing page, student dashboard, admin dashboard)
-[] Create a logo for them + remove OG image + use a good favicon.
+[] Wait for Domain from Zak -> Deploy to production + update indiepage + update codeandcreed page
+[] Create a logo for them + use a good favicon.
 
 Design components we need:
 

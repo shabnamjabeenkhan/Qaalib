@@ -35,9 +35,6 @@ export function meta({}: Route.MetaArgs) {
     { property: "og:type", content: "website" },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
-    { property: "og:image", content: imageUrl },
-    { property: "og:image:width", content: "1200" },
-    { property: "og:image:height", content: "630" },
     { property: "og:url", content: siteUrl },
     { property: "og:site_name", content: "Qaalib" },
 
@@ -48,7 +45,6 @@ export function meta({}: Route.MetaArgs) {
       name: "twitter:description",
       content: description,
     },
-    { name: "twitter:image", content: imageUrl },
     {
       name: "keywords",
       content: keywords,
