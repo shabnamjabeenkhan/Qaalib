@@ -187,7 +187,10 @@ function Header({ user }: { user: any }) {
   return (
     <header className="sticky top-0 z-10 border-b bg-background">
       <div className="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3 justify-between">
-        <div className="font-semibold">{t("admin")}</div>
+        <div className="font-semibold inline-flex items-center gap-2">
+          <img src="/qaalib.svg" alt="Qalib logo" className="h-5 w-5" />
+          <span>{t("admin")}</span>
+        </div>
         <div className="flex items-center gap-2">
           <LanguageToggle size="sm" showLabelOn="never" />
           <ThemeToggle size="sm" showLabelOn="never" />

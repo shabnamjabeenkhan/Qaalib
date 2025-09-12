@@ -12,6 +12,11 @@ export function SiteHeader() {
           orientation="vertical"
           className="mx-2 data-[orientation=vertical]:h-4"
         />
+        <img src="/qaalib.svg" alt="Qalib logo" className="h-5 w-5" />
+        <Separator
+          orientation="vertical"
+          className="mx-2 data-[orientation=vertical]:h-4"
+        />
         <div className="ml-auto flex items-center gap-2">
           <LanguageToggle size="sm" showLabelOn="never" />
           <ThemeToggle size="sm" showLabelOn="never" />

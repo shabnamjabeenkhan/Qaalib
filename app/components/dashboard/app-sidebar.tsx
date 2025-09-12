@@ -72,7 +72,10 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <Link to="/" prefetch="viewport" className="block pl-3 pr-2">
-              <span className="text-sm font-semibold tracking-wide">{t("brand.name")}</span>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold tracking-wide">
+                <img src="/qaalib.svg" alt="Qalib logo" className="h-4 w-4" />
+                {t("brand.name")}
+              </span>
             </Link>
           </SidebarMenuItem>
         </SidebarMenu>
