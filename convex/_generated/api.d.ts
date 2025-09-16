@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as forum from "../forum.js";
 import type * as http from "../http.js";
 import type * as logging from "../logging.js";
 import type * as modules from "../modules.js";
@@ -34,6 +35,7 @@ import type {
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  forum: typeof forum;
   http: typeof http;
   logging: typeof logging;
   modules: typeof modules;

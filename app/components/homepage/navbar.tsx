@@ -12,12 +12,17 @@ import { config, isFeatureEnabled } from "../../../config";
 
 type NavItem = { name: string; href: string };
 
-const getMenuItems = (): NavItem[] => {
+const getMenuItems = (isSignedIn: boolean = false): NavItem[] => {
   const items: NavItem[] = [
   // { name: "Home", href: "#hero" },
   // { name: "Features", href: "#features" },
   // { name: "Changelog", href: "/changelog" },
   ];
+
+  // Add forum if user is signed in and auth is enabled
+  if (isSignedIn && isFeatureEnabled('auth')) {
+    items.push({ name: "Forum", href: "/forum" });
+  }
 
   // Only show pricing if payments are enabled
   // if (isFeatureEnabled('payments') && config.ui.showPricing) {
@@ -35,7 +40,7 @@ export const Navbar = ({
   const [menuState, setMenuState] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
-  const menuItems = getMenuItems();
+  const menuItems = getMenuItems(loaderData?.isSignedIn);
 
   React.useEffect(() => {
     // Use RAF for smooth scroll updates
@@ -162,7 +167,7 @@ export const Navbar = ({
                       onClick={() => handleNavClick(item.href)}
                       className="hover:cursor-pointer text-muted-foreground flex items-center h-8 duration-150 transition-colors"
                     >
-                      <span>{item.href === "#pricing" ? t("pricing") : item.name}</span>
+                      <span>{item.href === "#pricing" ? t("pricing") : item.href === "/forum" ? t("forum") : item.name}</span>
                     </div>
                   </li>
                 ))}
@@ -178,7 +183,7 @@ export const Navbar = ({
                         onClick={() => handleNavClick(item.href)}
                         className="text-muted-foreground hover:cursor-pointer  block duration-150 transition-colors w-full text-left"
                       >
-                        <span>{item.href === "#pricing" ? t("pricing") : item.name}</span>
+                        <span>{item.href === "#pricing" ? t("pricing") : item.href === "/forum" ? t("forum") : item.name}</span>
                       </button>
                     </li>
                   ))}
