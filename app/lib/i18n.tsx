@@ -14,7 +14,7 @@ type I18nContextValue = {
 const I18N_STORAGE_KEY = "qaalib.lang";
 
 const en: Dictionary = {
-  "brand.name": "Qaalib",
+  "brand.name": "Qaalib Tutors",
   dashboard: "Dashboard",
   login: "Login",
   signup: "Sign Up",

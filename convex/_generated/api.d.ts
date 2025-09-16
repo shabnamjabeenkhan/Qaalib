@@ -18,6 +18,7 @@ import type * as resources from "../resources.js";
 import type * as sendEmails from "../sendEmails.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as users from "../users.js";
+import type * as utils from "../utils.js";
 import type * as videos from "../videos.js";
 
 import type {
@@ -45,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   sendEmails: typeof sendEmails;
   subscriptions: typeof subscriptions;
   users: typeof users;
+  utils: typeof utils;
   videos: typeof videos;
 }>;
 declare const fullApiWithMounts: typeof fullApi;

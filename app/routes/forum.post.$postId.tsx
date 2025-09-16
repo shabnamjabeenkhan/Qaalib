@@ -226,7 +226,11 @@ function ReplyForm({
       const submitReply = async () => {
         try {
           setIsSubmitting(true);
-          await createReply(actionData.replyData);
+          await createReply({
+            ...actionData.replyData,
+            postId: actionData.replyData.postId as any,
+            parentReplyId: actionData.replyData.parentReplyId as any
+          });
           setContent("");
           onSuccess?.();
         } catch (error: any) {
