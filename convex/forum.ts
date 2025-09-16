@@ -2,16 +2,21 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getId } from "./utils";
 
+// Built-in profanity filter - works in Convex environment
+const profanityWords = [
+  'fuck', 'shit', 'damn', 'bitch', 'ass', 'hell', 'crap', 'piss', 'bastard', 'whore',
+  'slut', 'retard', 'faggot', 'nigger', 'cunt', 'cock', 'dick', 'pussy', 'tits', 'boobs',
+  'spam', 'scam', 'inappropriate', 'hate', 'kill', 'die', 'stupid', 'idiot'
+];
+
 // Content moderation helper
 const isContentAppropriate = (content: string): boolean => {
-  const Filter = require("bad-words");
-  const filter = new Filter();
+  const lowerContent = content.toLowerCase();
 
-  // Add custom words to the filter
-  filter.addWords('spam', 'scam', 'inappropriate', 'hate');
-
-  // Check if content contains profanity
-  const containsProfanity = filter.isProfane(content);
+  // Check for profanity
+  const containsProfanity = profanityWords.some(word =>
+    lowerContent.includes(word)
+  );
 
   // Additional checks for explicit content and spam
   const inappropriatePatterns = [
@@ -19,8 +24,6 @@ const isContentAppropriate = (content: string): boolean => {
     /\b(xxx|porn|sex|nude|naked|explicit|adult)\b/gi,
     // Spam patterns
     /\b(buy now|click here|limited time|act now|free money|guaranteed)\b/gi,
-    // Offensive language (additional to bad-words library)
-    /\b(hate|kill|die|stupid|idiot)\b/gi,
     // Links to potentially harmful sites
     /\b(bit\.ly|tinyurl|goo\.gl)\/\w+/gi,
   ];
@@ -45,28 +48,28 @@ const isContentAppropriate = (content: string): boolean => {
   return !containsProfanity && !containsInappropriateContent && !excessiveCaps && !excessiveRepetition;
 };
 
-// Clean content by removing/replacing inappropriate words
+// Clean content by replacing inappropriate words
 const cleanContent = (content: string): string => {
-  const Filter = require("bad-words");
-  const filter = new Filter();
-  filter.addWords('spam', 'scam', 'inappropriate', 'hate');
-  return filter.clean(content);
+  let cleanedContent = content;
+  profanityWords.forEach(word => {
+    const regex = new RegExp(`\\b${word}\\b`, 'gi');
+    cleanedContent = cleanedContent.replace(regex, '*'.repeat(word.length));
+  });
+  return cleanedContent;
 };
 
 // Get moderation reason for rejected content
 const getModerationReason = (content: string): string => {
-  const Filter = require("bad-words");
-  const filter = new Filter();
-  filter.addWords('spam', 'scam', 'inappropriate', 'hate');
+  const lowerContent = content.toLowerCase();
 
-  if (filter.isProfane(content)) {
+  // Check for profanity
+  if (profanityWords.some(word => lowerContent.includes(word))) {
     return "Content contains profanity or inappropriate language";
   }
 
   const inappropriatePatterns = [
     { pattern: /\b(xxx|porn|sex|nude|naked|explicit|adult)\b/gi, reason: "Content contains explicit material" },
     { pattern: /\b(buy now|click here|limited time|act now|free money|guaranteed)\b/gi, reason: "Content appears to be spam" },
-    { pattern: /\b(hate|kill|die|stupid|idiot)\b/gi, reason: "Content contains offensive language" },
     { pattern: /\b(bit\.ly|tinyurl|goo\.gl)\/\w+/gi, reason: "Content contains potentially harmful links" },
   ];
 
@@ -158,6 +161,95 @@ export const getPosts = query({
     );
 
     return postsWithVotes;
+  },
+});
+
+// Delete a post and all its replies
+export const deletePost = mutation({
+  args: {
+    postId: getId("forum_posts"),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+
+    if (!identity) {
+      throw new Error("Must be authenticated to delete a post");
+    }
+
+    // Get the post to verify ownership
+    const post = await ctx.db.get(args.postId);
+    if (!post) {
+      throw new Error("Post not found");
+    }
+
+    // Check if the user is the author
+    if (post.authorId !== identity.subject) {
+      throw new Error("You can only delete your own posts");
+    }
+
+    // Delete all replies to this post
+    const replies = await ctx.db
+      .query("forum_replies")
+      .withIndex("by_post")
+      .filter((q) => q.eq(q.field("postId"), args.postId))
+      .collect();
+
+    // Delete all votes for replies
+    for (const reply of replies) {
+      const replyVotes = await ctx.db
+        .query("forum_votes")
+        .withIndex("by_item")
+        .filter((q) =>
+          q.and(
+            q.eq(q.field("itemType"), "reply"),
+            q.eq(q.field("itemId"), reply._id.toString())
+          )
+        )
+        .collect();
+
+      for (const vote of replyVotes) {
+        await ctx.db.delete(vote._id);
+      }
+
+      await ctx.db.delete(reply._id);
+    }
+
+    // Delete all votes for the post
+    const postVotes = await ctx.db
+      .query("forum_votes")
+      .withIndex("by_item")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("itemType"), "post"),
+          q.eq(q.field("itemId"), args.postId.toString())
+        )
+      )
+      .collect();
+
+    for (const vote of postVotes) {
+      await ctx.db.delete(vote._id);
+    }
+
+    // Delete moderation records
+    const moderationRecords = await ctx.db
+      .query("forum_moderation")
+      .withIndex("by_item")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("itemType"), "post"),
+          q.eq(q.field("itemId"), args.postId.toString())
+        )
+      )
+      .collect();
+
+    for (const record of moderationRecords) {
+      await ctx.db.delete(record._id);
+    }
+
+    // Finally, delete the post itself
+    await ctx.db.delete(args.postId);
+
+    return { success: true };
   },
 });
 
@@ -504,5 +596,94 @@ export const searchPosts = query({
     );
 
     return postsWithVotes;
+  },
+});
+
+// Delete a post and all its replies
+export const deletePost = mutation({
+  args: {
+    postId: getId("forum_posts"),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+
+    if (!identity) {
+      throw new Error("Must be authenticated to delete a post");
+    }
+
+    // Get the post to verify ownership
+    const post = await ctx.db.get(args.postId);
+    if (!post) {
+      throw new Error("Post not found");
+    }
+
+    // Check if the user is the author
+    if (post.authorId !== identity.subject) {
+      throw new Error("You can only delete your own posts");
+    }
+
+    // Delete all replies to this post
+    const replies = await ctx.db
+      .query("forum_replies")
+      .withIndex("by_post")
+      .filter((q) => q.eq(q.field("postId"), args.postId))
+      .collect();
+
+    // Delete all votes for replies
+    for (const reply of replies) {
+      const replyVotes = await ctx.db
+        .query("forum_votes")
+        .withIndex("by_item")
+        .filter((q) =>
+          q.and(
+            q.eq(q.field("itemType"), "reply"),
+            q.eq(q.field("itemId"), reply._id.toString())
+          )
+        )
+        .collect();
+
+      for (const vote of replyVotes) {
+        await ctx.db.delete(vote._id);
+      }
+
+      await ctx.db.delete(reply._id);
+    }
+
+    // Delete all votes for the post
+    const postVotes = await ctx.db
+      .query("forum_votes")
+      .withIndex("by_item")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("itemType"), "post"),
+          q.eq(q.field("itemId"), args.postId.toString())
+        )
+      )
+      .collect();
+
+    for (const vote of postVotes) {
+      await ctx.db.delete(vote._id);
+    }
+
+    // Delete moderation records
+    const moderationRecords = await ctx.db
+      .query("forum_moderation")
+      .withIndex("by_item")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("itemType"), "post"),
+          q.eq(q.field("itemId"), args.postId.toString())
+        )
+      )
+      .collect();
+
+    for (const record of moderationRecords) {
+      await ctx.db.delete(record._id);
+    }
+
+    // Finally, delete the post itself
+    await ctx.db.delete(args.postId);
+
+    return { success: true };
   },
 });

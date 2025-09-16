@@ -3,9 +3,10 @@ import { redirect } from "react-router";
 import { useLoaderData, Form, useActionData, useNavigation } from "react-router";
 import { useState, useEffect } from "react";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowUp, ArrowDown, MessageSquare, User, Reply, Link as LinkIcon, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, MessageSquare, User, Reply, Link as LinkIcon, ExternalLink, Trash2 } from "lucide-react";
 import { Authenticated } from "convex/react";
 import { useQuery, useMutation } from "convex/react";
+import { useUser } from "@clerk/react-router";
 import { api } from "convex/_generated/api";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -298,9 +299,16 @@ function ReplyForm({
 
 // Post detail component
 function PostDetailContent({ postId }: { postId: string }) {
+  const { user } = useUser();
   const post = useQuery(api.forum.getPost, { id: postId as any });
   const vote = useMutation(api.forum.vote);
+  const deletePost = useMutation(api.forum.deletePost);
   const userVote = useQuery(api.forum.getUserVote, { itemType: "post", itemId: postId });
+
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Check if the current user is the post author
+  const isPostAuthor = user && post && user.id === post.authorId;
 
   const handleVote = async (voteType: "upvote" | "downvote") => {
     try {
@@ -311,6 +319,24 @@ function PostDetailContent({ postId }: { postId: string }) {
       });
     } catch (error) {
       console.error("Error voting:", error);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirm("Are you sure you want to delete this post? This action cannot be undone and will also delete all replies.")) {
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      await deletePost({ postId: postId as any });
+      // Redirect to forum after successful deletion
+      window.location.href = "/forum";
+    } catch (error: any) {
+      console.error("Error deleting post:", error);
+      alert(error.message || "Failed to delete post. Please try again.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -364,23 +390,38 @@ function PostDetailContent({ postId }: { postId: string }) {
                 </div>
               )}
 
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center space-x-2">
-                  <Avatar className="h-6 w-6">
-                    <AvatarImage src={post.authorImage} />
-                    <AvatarFallback>
-                      <User className="h-3 w-3" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-sm font-medium">{post.authorName}</span>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-4">
+                  <div className="flex items-center space-x-2">
+                    <Avatar className="h-6 w-6">
+                      <AvatarImage src={post.authorImage} />
+                      <AvatarFallback>
+                        <User className="h-3 w-3" />
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm font-medium">{post.authorName}</span>
+                  </div>
+                  <span className="text-sm text-muted-foreground">
+                    {formatTimeAgo(post.createdAt)}
+                  </span>
+                  <div className="flex items-center space-x-1 text-sm text-muted-foreground">
+                    <MessageSquare className="h-4 w-4" />
+                    <span>{post.replies?.length || 0} replies</span>
+                  </div>
                 </div>
-                <span className="text-sm text-muted-foreground">
-                  {formatTimeAgo(post.createdAt)}
-                </span>
-                <div className="flex items-center space-x-1 text-sm text-muted-foreground">
-                  <MessageSquare className="h-4 w-4" />
-                  <span>{post.replies?.length || 0} replies</span>
-                </div>
+
+                {isPostAuthor && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleDelete}
+                    disabled={isDeleting}
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    {isDeleting ? "Deleting..." : "Delete"}
+                  </Button>
+                )}
               </div>
             </div>
 

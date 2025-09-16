@@ -2,9 +2,10 @@ import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
 import { redirect } from "react-router";
 import { useLoaderData, Form, Link } from "react-router";
 import { Suspense } from "react";
-import { MessageSquare, TrendingUp, Clock, Plus, ArrowUp, ArrowDown, User } from "lucide-react";
+import { MessageSquare, TrendingUp, Clock, Plus, ArrowUp, ArrowDown, User, Trash2 } from "lucide-react";
 import { Authenticated } from "convex/react";
 import { useQuery, useMutation } from "convex/react";
+import { useUser } from "@clerk/react-router";
 import { api } from "convex/_generated/api";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -65,8 +66,14 @@ interface Post {
 }
 
 function PostCard({ post }: { post: Post }) {
+  const { user } = useUser();
   const vote = useMutation(api.forum.vote);
+  const deletePost = useMutation(api.forum.deletePost);
   const userVote = useQuery(api.forum.getUserVote, { itemType: "post", itemId: post._id });
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Check if the current user is the post author
+  const isPostAuthor = user && post && user.id === post.authorId;
 
   const handleVote = async (voteType: "upvote" | "downvote") => {
     try {
@@ -77,6 +84,24 @@ function PostCard({ post }: { post: Post }) {
       });
     } catch (error) {
       console.error("Error voting:", error);
+    }
+  };
+
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.preventDefault(); // Prevent navigation to post detail
+
+    if (!confirm("Are you sure you want to delete this post? This action cannot be undone and will also delete all replies.")) {
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      await deletePost({ postId: post._id as any });
+    } catch (error: any) {
+      console.error("Error deleting post:", error);
+      alert(error.message || "Failed to delete post. Please try again.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -138,7 +163,20 @@ function PostCard({ post }: { post: Post }) {
               <span>{post.replyCount} replies</span>
             </div>
           </div>
-          <span>{formatTimeAgo(post.createdAt)}</span>
+          <div className="flex items-center space-x-2">
+            <span>{formatTimeAgo(post.createdAt)}</span>
+            {isPostAuthor && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="text-destructive hover:text-destructive hover:bg-destructive/10 h-6 px-2"
+              >
+                <Trash2 className="h-3 w-3" />
+              </Button>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
