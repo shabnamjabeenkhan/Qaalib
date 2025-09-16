@@ -217,7 +217,8 @@ function AccessRestricted() {
 
 function AdminSplitView() {
   // Data
-  const modules = useQuery(api.modules.listModules, {} as any);
+  const chaptersData = useQuery((api as any).chapters?.listChaptersWithModules, {} as any);
+  const [selectedChapterId, setSelectedChapterId] = useState<string>("");
   const [selectedModuleId, setSelectedModuleId] = useState<string>("");
 
   const videosForModule = useQuery(api.videos.listVideos, selectedModuleId ? ({ moduleId: selectedModuleId } as any) : undefined as any);
@@ -238,6 +239,9 @@ function AdminSplitView() {
   const attachAsset = useMutation(api.videos.attachAsset);
   const getVideoBySlug = useQuery as any;
   const createModule = useMutation(api.modules.createModule);
+  const createChapter = useMutation((api as any).chapters?.createChapter);
+  const updateChapter = useMutation((api as any).chapters?.updateChapter);
+  const deleteChapter = useMutation((api as any).chapters?.deleteChapter);
   const resGenerateUploadUrl = useMutation(api.resources.generateUploadUrl);
   const attachResource = useMutation(api.resources.attachResource);
   const deleteResource = useMutation(api.resources.deleteResource);
@@ -255,8 +259,10 @@ function AdminSplitView() {
   const [pdfTitle, setPdfTitle] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [newModuleTitle, setNewModuleTitle] = useState("");
+  const [newChapterTitle, setNewChapterTitle] = useState("");
 
   // UI toggles
+  const [showCreateChapter, setShowCreateChapter] = useState(false);
   const [showCreateModule, setShowCreateModule] = useState(false);
   const [showUploadVideo, setShowUploadVideo] = useState(false);
   const [showUploadPdf, setShowUploadPdf] = useState(false);
@@ -276,15 +282,38 @@ function AdminSplitView() {
   const [videoEta, setVideoEta] = useState<number | null>(null);
 
   // Hydrate editors when video changes
-  const isLoading = modules === undefined || (selectedModuleId ? videosForModule === undefined : false);
-  const selectedModule = useMemo(() => (modules ?? []).find((m: any) => m._id === selectedModuleId), [modules, selectedModuleId]);
+  const isLoading = chaptersData === undefined || (selectedModuleId ? videosForModule === undefined : false);
+  const selectedChapter = useMemo(() => (chaptersData?.chapters ?? []).find((c: any) => c._id === selectedChapterId), [chaptersData, selectedChapterId]);
+  const selectedModule = useMemo(() => {
+    if (!chaptersData || !selectedModuleId) return null;
 
-  // Auto-select first module if none selected
-  useEffect(() => {
-    if (!selectedModuleId && Array.isArray(modules) && modules.length > 0) {
-      setSelectedModuleId(modules[0]._id);
+    // Look in all chapters
+    for (const chapter of chaptersData.chapters || []) {
+      const module = chapter.modules?.find((m: any) => m._id === selectedModuleId);
+      if (module) return module;
     }
-  }, [modules, selectedModuleId]);
+
+    // Look in orphaned modules
+    const orphaned = chaptersData.orphanedModules?.find((m: any) => m._id === selectedModuleId);
+    return orphaned || null;
+  }, [chaptersData, selectedModuleId]);
+
+  // Auto-select first chapter and module if none selected
+  useEffect(() => {
+    if (!selectedChapterId && chaptersData?.chapters && chaptersData.chapters.length > 0) {
+      setSelectedChapterId(chaptersData.chapters[0]._id);
+    }
+
+    if (!selectedModuleId && chaptersData) {
+      // Try to select first module in first chapter
+      if (chaptersData.chapters?.[0]?.modules?.length > 0) {
+        setSelectedModuleId(chaptersData.chapters[0].modules[0]._id);
+      } else if (chaptersData.orphanedModules?.length > 0) {
+        // Or first orphaned module
+        setSelectedModuleId(chaptersData.orphanedModules[0]._id);
+      }
+    }
+  }, [chaptersData, selectedChapterId, selectedModuleId]);
 
   // Initialize fields from selected video
   useEffect(() => {
@@ -394,6 +423,7 @@ function AdminSplitView() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">Quick actions</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
+            <button className="border rounded px-3 py-2 text-sm" onClick={() => setShowCreateChapter((v) => !v)}>{showCreateChapter ? "Hide" : "New Chapter"}</button>
             <button className="border rounded px-3 py-2 text-sm" onClick={() => setShowCreateModule((v) => !v)}>{showCreateModule ? "Hide" : "New Module"}</button>
             <button className="border rounded px-3 py-2 text-sm" onClick={() => setShowUploadVideo((v) => !v)}>{showUploadVideo ? "Hide" : "Upload Video"}</button>
             <button className="border rounded px-3 py-2 text-sm" onClick={() => setShowUploadPdf((v) => !v)}>{showUploadPdf ? "Hide" : "Upload PDF"}</button>
@@ -402,37 +432,146 @@ function AdminSplitView() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Modules</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Chapters & Modules</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {modules === undefined ? (
+            {chaptersData === undefined ? (
               <Skeleton className="h-48 w-full" />
             ) : (
-              <ModulesSortableList
-                modules={(modules ?? []).map((m: any) => ({ id: m._id, title: m.title, free: freeByModule.has(m._id) }))}
-                selectedId={selectedModuleId}
-                onSelect={setSelectedModuleId}
-                onReorder={async (order) => {
-                  await Promise.all(order.map((id, idx) => updateModule({ id: id as any, order: idx } as any)));
-                  toast.success("Module order saved", { position: "bottom-right" });
-                }}
-                onDelete={async (id) => { await deleteModule({ id: id as any } as any); }}
-              />
+              <div className="space-y-4 max-h-96 overflow-auto">
+                {/* Render chapters with their modules */}
+                {(chaptersData?.chapters ?? []).map((chapter: any) => (
+                  <div key={chapter._id} className="border rounded p-3 space-y-2">
+                    <div
+                      className={`flex items-center justify-between cursor-pointer
+                        ${selectedChapterId === chapter._id ? "bg-blue-50 text-blue-800 -mx-3 -mt-3 px-3 pt-3" : ""}
+                      `}
+                      onClick={() => setSelectedChapterId(chapter._id)}
+                    >
+                      <span className="font-medium text-sm">{chapter.title}</span>
+                      <span className="text-xs text-muted-foreground">{chapter.modules?.length || 0} modules</span>
+                    </div>
+
+                    {/* Chapter modules */}
+                    <div className="ml-4 space-y-1">
+                      {(chapter.modules ?? []).map((m: any) => (
+                        <div
+                          key={m._id}
+                          className={`flex items-center justify-between gap-2 p-2 rounded text-sm cursor-pointer
+                            ${selectedModuleId === m._id ? "bg-primary/10 text-primary" : "hover:bg-gray-50"}
+                          `}
+                          onClick={() => setSelectedModuleId(m._id)}
+                        >
+                          <span className="flex-1">{m.title}</span>
+                          {freeByModule.has(m._id) && (
+                            <span className="rounded-full bg-green-100 text-green-800 border border-green-200 text-[10px] px-2 py-0.5">Free</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
+                {/* Orphaned modules */}
+                {(chaptersData?.orphanedModules ?? []).length > 0 && (
+                  <div className="border border-dashed rounded p-3 space-y-2">
+                    <div className="text-sm font-medium text-muted-foreground">Modules without Chapter</div>
+                    <div className="space-y-1">
+                      {(chaptersData.orphanedModules ?? []).map((m: any) => (
+                        <div
+                          key={m._id}
+                          className={`flex items-center justify-between gap-2 p-2 rounded text-sm cursor-pointer
+                            ${selectedModuleId === m._id ? "bg-primary/10 text-primary" : "hover:bg-gray-50"}
+                          `}
+                          onClick={() => setSelectedModuleId(m._id)}
+                        >
+                          <span className="flex-1">{m.title}</span>
+                          {freeByModule.has(m._id) && (
+                            <span className="rounded-full bg-green-100 text-green-800 border border-green-200 text-[10px] px-2 py-0.5">Free</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Create chapter */}
+            {showCreateChapter && (
+              <div className="pt-2 border-t mt-2 space-y-2">
+                <div className="text-xs text-muted-foreground">Create chapter</div>
+                <div className="flex gap-2">
+                  <input
+                    className="border rounded px-2 py-2 flex-1"
+                    placeholder="Chapter title"
+                    value={newChapterTitle}
+                    onChange={(e) => setNewChapterTitle(e.target.value)}
+                  />
+                  <button
+                    className="border rounded px-3 disabled:opacity-60"
+                    disabled={!newChapterTitle.trim()}
+                    onClick={async () => {
+                      if (!newChapterTitle.trim()) return;
+                      const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+                      const createdId = await createChapter({
+                        title: newChapterTitle.trim(),
+                        slug: slugify(newChapterTitle),
+                        description: `Chapter: ${newChapterTitle.trim()}`
+                      } as any);
+                      setNewChapterTitle("");
+                      setSelectedChapterId(createdId as any);
+                      toast.success("Chapter created", { position: "bottom-right" });
+                    }}
+                  >
+                    Create
+                  </button>
+                </div>
+              </div>
             )}
 
             {/* Create module */}
             {showCreateModule && (
               <div className="pt-2 border-t mt-2 space-y-2">
                 <div className="text-xs text-muted-foreground">Create module</div>
-                <div className="flex gap-2">
-                  <input className="border rounded px-2 py-2 flex-1" placeholder="Module title" value={newModuleTitle} onChange={(e) => setNewModuleTitle(e.target.value)} />
-                  <button className="border rounded px-3 disabled:opacity-60" disabled={!newModuleTitle.trim()} onClick={async () => {
-                    if (!newModuleTitle.trim()) return;
-                    const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-                    const createdId = await createModule({ title: newModuleTitle.trim(), slug: slugify(newModuleTitle) } as any);
-                    setNewModuleTitle("");
-                    setSelectedModuleId(createdId as any);
-                    toast.success("Module created", { position: "bottom-right" });
-                  }}>Create</button>
+                <div className="space-y-2">
+                  <select
+                    className="border rounded px-2 py-2 w-full text-sm"
+                    value={selectedChapterId}
+                    onChange={(e) => setSelectedChapterId(e.target.value)}
+                  >
+                    <option value="">No Chapter (orphaned)</option>
+                    {(chaptersData?.chapters ?? []).map((chapter: any) => (
+                      <option key={chapter._id} value={chapter._id}>
+                        {chapter.title}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      className="border rounded px-2 py-2 flex-1"
+                      placeholder="Module title"
+                      value={newModuleTitle}
+                      onChange={(e) => setNewModuleTitle(e.target.value)}
+                    />
+                    <button
+                      className="border rounded px-3 disabled:opacity-60"
+                      disabled={!newModuleTitle.trim()}
+                      onClick={async () => {
+                        if (!newModuleTitle.trim()) return;
+                        const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+                        const createdId = await createModule({
+                          title: newModuleTitle.trim(),
+                          slug: slugify(newModuleTitle),
+                          chapterId: selectedChapterId || undefined
+                        } as any);
+                        setNewModuleTitle("");
+                        setSelectedModuleId(createdId as any);
+                        toast.success("Module created", { position: "bottom-right" });
+                      }}
+                    >
+                      Create
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

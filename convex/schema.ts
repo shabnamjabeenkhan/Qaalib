@@ -71,6 +71,18 @@ export default defineSchema({
   })
     .index("by_user", ["userId"]),
 
+  chapters: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    description: v.optional(v.string()),
+    order: v.optional(v.number()),
+    subject: v.optional(v.string()),
+    examBoard: v.optional(v.string()),
+    tier: v.optional(v.string()),
+    createdAt: v.optional(v.number()),
+  })
+    .index("by_slug", ["slug"]),
+
   modules: defineTable({
     slug: v.string(),
     title: v.string(),
@@ -79,9 +91,11 @@ export default defineSchema({
     examBoard: v.optional(v.string()),
     tier: v.optional(v.string()),
     previewUnlocked: v.optional(v.boolean()),
+    chapterId: v.optional(v.id("chapters")),
     createdAt: v.optional(v.number()),
   })
-    .index("by_slug", ["slug"]),
+    .index("by_slug", ["slug"])
+    .index("by_chapter", ["chapterId"]),
 
   videos: defineTable({
     slug: v.string(),

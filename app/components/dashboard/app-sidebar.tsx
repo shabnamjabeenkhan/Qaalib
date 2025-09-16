@@ -22,6 +22,7 @@ import { useMutation as useConvexMutation, useQuery as useConvexQuery } from "co
 import { api as convexApi } from "../../../convex/_generated/api";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useI18n } from "~/lib/i18n";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 // items now computed inside component for i18n
 
@@ -33,7 +34,7 @@ export function AppSidebar({
   const { t } = useI18n();
   const location = useLocation();
   const { user, isLoaded, isSignedIn } = useUser();
-  const modules = useQuery(api.modules.listModules, {} as any);
+  const chaptersData = useQuery((api as any).chapters?.listChaptersWithModules, {} as any);
   const progress = useConvexQuery(convexApi.progress.list, {} as any) || [];
   const toggleComplete = useConvexMutation(convexApi.progress.toggleComplete);
   const subStatus = useConvexQuery(convexApi.subscriptions.checkUserSubscriptionStatus, {} as any);
@@ -47,25 +48,51 @@ export function AppSidebar({
     }
   }
   const seedModules = useMutation(api.modules.seedPlaceholders);
+  const seedChapters = useMutation((api as any).chapters?.seedPlaceholderChapters);
   const [optimisticCompleted, setOptimisticCompleted] = useState<Record<string, boolean>>({});
   const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
+  const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>({});
   const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
   const adminEmails = String(adminEmailsRaw)
     .split(/[;,\s]+/)
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   const isAdmin = !!user?.primaryEmailAddress?.emailAddress && adminEmails.includes(user.primaryEmailAddress.emailAddress.toLowerCase());
-  // Auto-seed placeholders globally (one-shot on first viewer) to visualize long module list
+  // Auto-seed placeholders globally (one-shot on first viewer) to visualize long lists
   const seededRef = useRef(false);
   useEffect(() => {
-    if (!modules) return;
-    if (modules.length < 150 && !seededRef.current) {
+    if (!chaptersData) return;
+    const totalModules = (chaptersData.chapters || []).reduce((acc: number, ch: any) => acc + (ch.modules?.length || 0), 0) + (chaptersData.orphanedModules?.length || 0);
+
+    if (totalModules < 150 && !seededRef.current) {
       seededRef.current = true;
-      void seedModules({ count: 150 } as any).catch(() => {
-        seededRef.current = false;
-      });
+
+      // First seed chapters if we don't have enough
+      const chapterCount = chaptersData.chapters?.length || 0;
+      if (chapterCount < 10) {
+        void seedChapters({ count: 10 } as any).then(() => {
+          // Then seed modules
+          void seedModules({ count: 150 } as any).catch(() => {
+            seededRef.current = false;
+          });
+        }).catch(() => {
+          seededRef.current = false;
+        });
+      } else {
+        // Just seed modules
+        void seedModules({ count: 150 } as any).catch(() => {
+          seededRef.current = false;
+        });
+      }
     }
-  }, [modules, seedModules]);
+  }, [chaptersData, seedModules, seedChapters]);
+
+  const toggleChapterExpansion = (chapterId: string) => {
+    setExpandedChapters(prev => ({
+      ...prev,
+      [chapterId]: !prev[chapterId]
+    }));
+  };
   return (
     <Sidebar collapsible="offcanvas" variant={variant}>
       <SidebarHeader>
@@ -114,11 +141,11 @@ export function AppSidebar({
             </SidebarMenu>
           </>
         )}
-        <div className="pl-3 pr-2 py-3 text-xs font-semibold uppercase text-muted-foreground">{t("sidebar.modules")}</div>
+        <div className="pl-3 pr-2 py-3 text-xs font-semibold uppercase text-muted-foreground">Chapters</div>
         <SidebarMenu>
-          {modules === undefined && (
-            Array.from({ length: 10 }).map((_, i) => (
-              <SidebarMenuItem key={`skeleton-${i}`}>
+          {chaptersData === undefined && (
+            Array.from({ length: 5 }).map((_, i) => (
+              <SidebarMenuItem key={`skeleton-chapter-${i}`}>
                 <div className="flex items-center gap-2 rounded-md px-2 py-1.5">
                   <Skeleton className="h-4 w-4 rounded-sm" />
                   <Skeleton className="h-6 w-full" />
@@ -126,76 +153,166 @@ export function AppSidebar({
               </SidebarMenuItem>
             ))
           )}
-          {(modules ?? []).map((m: any) => {
-            const p = progress.find((x: any) => x.moduleId === m._id);
-            const serverCompleted = !!p?.completed || p?.percent === 100;
-            const isCompleted =
-              optimisticCompleted[m._id] !== undefined
-                ? optimisticCompleted[m._id]
-                : serverCompleted;
+
+          {/* Render chapters with their modules */}
+          {(chaptersData?.chapters ?? []).map((chapter: any) => {
+            const isExpanded = expandedChapters[chapter._id];
             const selectedSlug = new URLSearchParams(location.search).get("module");
-            const isSelected = selectedSlug === m.slug;
-            const isPending = !!pendingIds[m._id];
-            const isFreePreview = !!freeByModule.get(m._id);
-            const isLocked = !isAdmin && !hasActiveSubscription && !isFreePreview;
+
             return (
-              <SidebarMenuItem key={m._id}>
-                <div
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 transition-all
-                    ${isSelected
-                      ? "bg-primary/10 text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.6),0_2px_6px_-2px_hsl(var(--primary)/0.25)]"
-                      : isCompleted
-                        ? "bg-green-50 text-green-800"
-                        : isLocked
-                          ? "text-muted-foreground/90"
-                          : "text-foreground hover:bg-sidebar-accent/60"}
-                  `}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isCompleted}
-                    onChange={async () => {
-                      const next = !isCompleted;
-                      setOptimisticCompleted((prev) => ({ ...prev, [m._id]: next }));
-                      setPendingIds((prev) => ({ ...prev, [m._id]: true }));
-                      try {
-                        await toggleComplete({ moduleId: m._id } as any);
-                      } catch (e) {
-                        // revert on error
-                        setOptimisticCompleted((prev) => ({ ...prev, [m._id]: !next }));
-                      } finally {
-                        setPendingIds((prev) => ({ ...prev, [m._id]: false }));
-                      }
-                    }}
-                    className="h-4 w-4 accent-green-600 disabled:opacity-60"
-                    disabled={isPending}
-                    aria-label={isCompleted ? t("sidebar.markIncomplete") : t("sidebar.markComplete")}
-                    aria-busy={isPending}
-                  />
-                  <SidebarMenuButton
-                    asChild
-                    size="sm"
-                    className={`flex-1 justify-center transition-colors border
-                      ${isSelected
-                        ? "bg-transparent text-primary border-transparent"
-                        : isCompleted
-                          ? "bg-green-100 text-green-800 border-green-300"
-                          : isLocked
-                            ? "border-muted-foreground/30 border-dashed"
-                            : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
-                    `}
+              <SidebarMenuItem key={chapter._id}>
+                <div className="space-y-1">
+                  {/* Chapter header */}
+                  <button
+                    onClick={() => toggleChapterExpansion(chapter._id)}
+                    className="flex items-center gap-2 w-full rounded-lg px-3 py-2 text-left hover:bg-sidebar-accent/60 transition-colors"
                   >
-                    <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport" aria-current={isSelected ? "page" : undefined}>
-                      <span className="inline-flex items-center gap-2 text-sm font-medium">
-                        {!isAdmin && isLocked && <IconLock size={14} />}
-                        {m.title}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
+                    {isExpanded ? (
+                      <ChevronDown size={14} className="text-muted-foreground" />
+                    ) : (
+                      <ChevronRight size={14} className="text-muted-foreground" />
+                    )}
+                    <span className="font-medium text-sm">{chapter.title}</span>
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {chapter.modules?.length || 0}
+                    </span>
+                  </button>
+
+                  {/* Chapter modules (when expanded) */}
+                  {isExpanded && (
+                    <div className="ml-6 space-y-1">
+                      {(chapter.modules ?? []).map((m: any) => {
+                        const p = progress.find((x: any) => x.moduleId === m._id);
+                        const serverCompleted = !!p?.completed || p?.percent === 100;
+                        const isCompleted =
+                          optimisticCompleted[m._id] !== undefined
+                            ? optimisticCompleted[m._id]
+                            : serverCompleted;
+                        const isSelected = selectedSlug === m.slug;
+                        const isPending = !!pendingIds[m._id];
+                        const isFreePreview = !!freeByModule.get(m._id);
+                        const isLocked = !isAdmin && !hasActiveSubscription && !isFreePreview;
+
+                        return (
+                          <div key={m._id} className="flex items-center gap-2 rounded-lg px-3 py-2 transition-all">
+                            <input
+                              type="checkbox"
+                              checked={isCompleted}
+                              onChange={async () => {
+                                const next = !isCompleted;
+                                setOptimisticCompleted((prev) => ({ ...prev, [m._id]: next }));
+                                setPendingIds((prev) => ({ ...prev, [m._id]: true }));
+                                try {
+                                  await toggleComplete({ moduleId: m._id } as any);
+                                } catch (e) {
+                                  setOptimisticCompleted((prev) => ({ ...prev, [m._id]: !next }));
+                                } finally {
+                                  setPendingIds((prev) => ({ ...prev, [m._id]: false }));
+                                }
+                              }}
+                              className="h-4 w-4 accent-green-600 disabled:opacity-60"
+                              disabled={isPending}
+                              aria-label={isCompleted ? t("sidebar.markIncomplete") : t("sidebar.markComplete")}
+                              aria-busy={isPending}
+                            />
+                            <SidebarMenuButton
+                              asChild
+                              size="sm"
+                              className={`flex-1 justify-start transition-colors border
+                                ${isSelected
+                                  ? "bg-primary/10 text-primary border-primary/20"
+                                  : isCompleted
+                                    ? "bg-green-50 text-green-800 border-green-200"
+                                    : isLocked
+                                      ? "border-muted-foreground/30 border-dashed text-muted-foreground/90"
+                                      : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
+                              `}
+                            >
+                              <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport" aria-current={isSelected ? "page" : undefined}>
+                                <span className="inline-flex items-center gap-2 text-sm">
+                                  {!isAdmin && isLocked && <IconLock size={14} />}
+                                  {m.title}
+                                </span>
+                              </Link>
+                            </SidebarMenuButton>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </SidebarMenuItem>
             );
           })}
+
+          {/* Render orphaned modules (modules without chapters) */}
+          {(chaptersData?.orphanedModules ?? []).length > 0 && (
+            <>
+              <div className="pl-3 pr-2 py-2 text-xs font-medium text-muted-foreground border-t mt-2 pt-4">
+                Other Modules
+              </div>
+              {(chaptersData?.orphanedModules ?? []).map((m: any) => {
+                const p = progress.find((x: any) => x.moduleId === m._id);
+                const serverCompleted = !!p?.completed || p?.percent === 100;
+                const isCompleted =
+                  optimisticCompleted[m._id] !== undefined
+                    ? optimisticCompleted[m._id]
+                    : serverCompleted;
+                const selectedSlug = new URLSearchParams(location.search).get("module");
+                const isSelected = selectedSlug === m.slug;
+                const isPending = !!pendingIds[m._id];
+                const isFreePreview = !!freeByModule.get(m._id);
+                const isLocked = !isAdmin && !hasActiveSubscription && !isFreePreview;
+
+                return (
+                  <SidebarMenuItem key={m._id}>
+                    <div className="flex items-center gap-2 rounded-lg px-3 py-2 transition-all">
+                      <input
+                        type="checkbox"
+                        checked={isCompleted}
+                        onChange={async () => {
+                          const next = !isCompleted;
+                          setOptimisticCompleted((prev) => ({ ...prev, [m._id]: next }));
+                          setPendingIds((prev) => ({ ...prev, [m._id]: true }));
+                          try {
+                            await toggleComplete({ moduleId: m._id } as any);
+                          } catch (e) {
+                            setOptimisticCompleted((prev) => ({ ...prev, [m._id]: !next }));
+                          } finally {
+                            setPendingIds((prev) => ({ ...prev, [m._id]: false }));
+                          }
+                        }}
+                        className="h-4 w-4 accent-green-600 disabled:opacity-60"
+                        disabled={isPending}
+                        aria-label={isCompleted ? t("sidebar.markIncomplete") : t("sidebar.markComplete")}
+                        aria-busy={isPending}
+                      />
+                      <SidebarMenuButton
+                        asChild
+                        size="sm"
+                        className={`flex-1 justify-start transition-colors border
+                          ${isSelected
+                            ? "bg-primary/10 text-primary border-primary/20"
+                            : isCompleted
+                              ? "bg-green-50 text-green-800 border-green-200"
+                              : isLocked
+                                ? "border-muted-foreground/30 border-dashed text-muted-foreground/90"
+                                : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
+                        `}
+                      >
+                        <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport" aria-current={isSelected ? "page" : undefined}>
+                          <span className="inline-flex items-center gap-2 text-sm">
+                            {!isAdmin && isLocked && <IconLock size={14} />}
+                            {m.title}
+                          </span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </div>
+                  </SidebarMenuItem>
+                );
+              })}
+            </>
+          )}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
