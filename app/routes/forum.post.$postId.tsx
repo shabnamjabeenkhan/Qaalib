@@ -289,7 +289,11 @@ function ReplyForm({
           onSuccess?.();
         } catch (error: any) {
           console.error("Error creating reply:", error);
-          setErrorMessage(error.message || "Failed to create reply. Please try again.");
+          const convexMessage = error?.data?.message || error?.message;
+          setErrorMessage(
+            convexMessage ||
+              "We couldn't post your reply due to content guidelines or validation. Please review and try again."
+          );
           setErrorOpen(true);
         } finally {
           setIsSubmitting(false);

@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getId } from "./utils";
@@ -345,7 +345,7 @@ export const createPost = mutation({
     const identity = await ctx.auth.getUserIdentity();
 
     if (!identity) {
-      throw new Error("Must be authenticated to create a post");
+      throw new ConvexError({ code: "AUTH_REQUIRED", message: "Please sign in to create a post." });
     }
 
     // Check content moderation
@@ -354,12 +354,20 @@ export const createPost = mutation({
 
     if (!titleIsAppropriate) {
       const reason = getModerationReason(args.title);
-      throw new Error(`Post title rejected: ${reason}`);
+      throw new ConvexError({
+        code: "MODERATION_REJECTED",
+        field: "title",
+        message: `Your title violates our content guidelines: ${reason}. Please edit and try again.`,
+      });
     }
 
     if (!contentIsAppropriate) {
       const reason = getModerationReason(args.content);
-      throw new Error(`Post content rejected: ${reason}`);
+      throw new ConvexError({
+        code: "MODERATION_REJECTED",
+        field: "content",
+        message: `Your post violates our content guidelines: ${reason}. Please edit and try again.`,
+      });
     }
 
     const now = Date.now();
@@ -412,13 +420,13 @@ export const createReply = mutation({
     const identity = await ctx.auth.getUserIdentity();
 
     if (!identity) {
-      throw new Error("Must be authenticated to reply");
+      throw new ConvexError({ code: "AUTH_REQUIRED", message: "Please sign in to reply." });
     }
 
     // Verify the post exists
     const post = await ctx.db.get(args.postId);
     if (!post) {
-      throw new Error("Post not found");
+      throw new ConvexError({ code: "NOT_FOUND", message: "The post you’re replying to was not found." });
     }
 
     // Check content moderation
@@ -426,7 +434,11 @@ export const createReply = mutation({
 
     if (!contentIsAppropriate) {
       const reason = getModerationReason(args.content);
-      throw new Error(`Reply rejected: ${reason}`);
+      throw new ConvexError({
+        code: "MODERATION_REJECTED",
+        field: "content",
+        message: `Your reply violates our content guidelines: ${reason}. Please edit and try again.`,
+      });
     }
 
     const now = Date.now();

@@ -274,6 +274,33 @@ Make sure to deploy the output of `npm run build`
 - `npm run start` - Start production server
 - `npm run typecheck` - Run TypeScript checks
 
+### Admin: Delete user by email (Convex)
+
+Remove a user and all associated Convex data by email. This uses an internal Convex mutation (`users.internalDeleteUserByEmail`) executed via a Node script.
+
+Requirements:
+- **CONVEX_URL** must point at your target deployment (or local dev URL). The script supports loading env vars from a specific file with `--env` and falls back to `.env` in the repo if not provided.
+
+Usage (local dev):
+```bash
+# Preview only (dry run) – no data deleted
+npm run delete:user -- --env .env.local user@example.com --dryRun true
+
+# Apply deletion
+npm run delete:user -- --env .env.local user@example.com --dryRun false
+```
+
+Usage (production):
+```bash
+CONVEX_URL="https://<your>.convex.cloud" \
+  npm run delete:user -- user@example.com --dryRun false
+```
+
+Notes:
+- The script prints a JSON summary with per-table deletion counts. With `--dryRun true`, nothing is deleted.
+- Data removed includes: `profiles`, `subscriptions`, `entitlements`, `sms_notifications`, `user_module_progress`, `user_progress_events`, `user_notes`, `view_events`, `forum_posts`, `forum_replies`, `forum_votes`, `forum_moderation`, and finally `users`.
+- Storage blobs referenced by forum attachments are not deleted. Open an issue or PR if you also want `_storage` cleanup.
+
 ## Contributing
 
 1. Fork the repository

@@ -1,4 +1,5 @@
 import { SignIn } from "@clerk/react-router";
+import { dark } from "@clerk/themes";
 import { Navigate } from "react-router";
 import { isFeatureEnabled, isServiceEnabled } from "../../config";
 
@@ -10,7 +11,7 @@ export default function SignInPage() {
 
   return (
     <div className="flex items-center justify-center h-screen">
-      <SignIn />
+      <SignIn appearance={{ baseTheme: dark }} />
     </div>
   );
 }

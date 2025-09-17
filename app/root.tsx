@@ -8,6 +8,7 @@ import {
 } from "react-router";
 
 import { ClerkProvider, useAuth } from "@clerk/react-router";
+import { dark } from "@clerk/themes";
 import { ConvexReactClient, ConvexProvider } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type { Route } from "./+types/root";
@@ -175,6 +176,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
       loaderData={loaderData}
       signUpFallbackRedirectUrl="/post-signup"
       signInFallbackRedirectUrl="/"
+      appearance={{ baseTheme: dark }}
     >
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
         {/* Ensure user is upserted on any page after sign-in (including home) */}
@@ -197,6 +199,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
         loaderData={loaderData}
         signUpFallbackRedirectUrl="/post-signup"
         signInFallbackRedirectUrl="/"
+        appearance={{ baseTheme: dark }}
       >
         <div className="relative min-h-screen">
           <MathBackground density={0.0012} />

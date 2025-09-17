@@ -252,7 +252,12 @@ function NewPostForm() {
           window.location.href = `/forum/post/${postId}`;
         } catch (error: any) {
           console.error("Error creating post:", error);
-          setErrorMessage(error.message || "Failed to create post. Please try again.");
+          // Handle ConvexError shape { data: { message } } or plain Error
+          const convexMessage = error?.data?.message || error?.message;
+          setErrorMessage(
+            convexMessage ||
+              "We couldn't create your post due to content guidelines or validation. Please review and try again."
+          );
           setErrorOpen(true);
         } finally {
           setIsSubmitting(false);
