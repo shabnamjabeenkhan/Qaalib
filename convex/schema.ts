@@ -7,7 +7,9 @@ export default defineSchema({
     email: v.optional(v.string()),
     image: v.optional(v.string()),
     tokenIdentifier: v.string(),
-  }).index("by_token", ["tokenIdentifier"]),
+  })
+    .index("by_token", ["tokenIdentifier"]) 
+    .index("by_email", ["email"]),
   subscriptions: defineTable({
     userId: v.optional(v.string()),
     polarId: v.optional(v.string()),
@@ -55,6 +57,7 @@ export default defineSchema({
     examBoard: v.optional(v.string()),
     tier: v.optional(v.string()),
     pathway: v.optional(v.string()),
+    onboardingComplete: v.optional(v.boolean()),
     phone: v.optional(v.string()),
     smsOptIn: v.optional(v.boolean()),
     smsPrefs: v.optional(
@@ -154,7 +157,8 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_user_video", ["userId", "videoId"]) 
-    .index("by_video", ["videoId"]),
+    .index("by_video", ["videoId"]) 
+    .index("by_user", ["userId"]),
 
   sms_notifications: defineTable({
     userId: v.string(),
@@ -206,7 +210,9 @@ export default defineSchema({
     moduleId: v.id("modules"),
     content: v.optional(v.string()),
     updatedAt: v.number(),
-  }).index("by_user_module", ["userId", "moduleId"]),
+  })
+    .index("by_user_module", ["userId", "moduleId"]) 
+    .index("by_user", ["userId"]),
 
   // Forum functionality
   forum_posts: defineTable({
@@ -270,8 +276,9 @@ export default defineSchema({
     voteType: v.union(v.literal("upvote"), v.literal("downvote")),
     createdAt: v.number(),
   })
-    .index("by_user_item", ["userId", "itemType", "itemId"])
-    .index("by_item", ["itemType", "itemId"]),
+    .index("by_user_item", ["userId", "itemType", "itemId"]) 
+    .index("by_item", ["itemType", "itemId"]) 
+    .index("by_user", ["userId"]),
 
   forum_moderation: defineTable({
     itemType: v.union(v.literal("post"), v.literal("reply")),

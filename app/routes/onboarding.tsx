@@ -78,7 +78,7 @@ export default function Onboarding() {
     return (
       <>
         <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
-        <Navigate to="/dashboard" replace />
+        <Navigate to="/admin" replace />
       </>
     );
   }
@@ -88,7 +88,7 @@ export default function Onboarding() {
     return <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>;
   }
 
-  if (profile && profile.pathway) {
+  if (profile && (profile.onboardingComplete || profile.pathway)) {
     return (
       <>
         <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
@@ -106,7 +106,7 @@ export default function Onboarding() {
       }
       setStep((s) => s + 1);
     } else {
-      await saveProfile({ examBoard, pathway, phone: phone || undefined, smsOptIn } as any);
+      await saveProfile({ examBoard, pathway, phone: phone || undefined, smsOptIn, onboardingComplete: true } as any);
       navigate("/dashboard");
     }
   };

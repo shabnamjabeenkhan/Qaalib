@@ -311,7 +311,7 @@ function ReplyForm({
   const tooShort = content.trim().length < 5;
 
   return (
-    <Form method="post" className="space-y-4">
+    <Form method="post" className="space-y-5">
       <div>
         <Label htmlFor={`reply-${parentReplyId || 'main'}`}>
           {parentReplyId ? "Reply to this comment" : "Add a reply"}
@@ -322,7 +322,7 @@ function ReplyForm({
           value={content}
           onChange={(e) => setContent(e.target.value)}
           placeholder="Share your thoughts..."
-          className="min-h-[100px] resize-y"
+          className="mt-2 min-h-[100px] resize-y"
           required
           maxLength={5000}
           disabled={isLoading}

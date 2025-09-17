@@ -34,7 +34,7 @@ function formatEta(iso?: string | null, days?: number | null) {
 
 export default function AdminStudents(_: Route.ComponentProps) {
   const { user, isLoaded } = useUser();
-  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@codeandcreed.tech";
   const adminEmails = String(adminEmailsRaw)
     .split(/[;,\s]+/)
     .map((s) => s.trim().toLowerCase())
@@ -45,22 +45,6 @@ export default function AdminStudents(_: Route.ComponentProps) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 20;
-
-  if (!isLoaded) {
-    return (
-      <div className="container mx-auto p-6">
-        <div className="text-sm text-muted-foreground">Loading…</div>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="container mx-auto p-6">
-        <div className="text-sm">Not authorized.</div>
-      </div>
-    );
-  }
 
   const allRows = useMemo(() => {
     const list = data || [];
@@ -121,6 +105,22 @@ export default function AdminStudents(_: Route.ComponentProps) {
     a.download = "students.csv";
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  if (!isLoaded) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="text-sm text-muted-foreground">Loading…</div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="text-sm">Not authorized.</div>
+      </div>
+    );
   }
 
   return (

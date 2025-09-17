@@ -20,6 +20,7 @@ import { UserSync } from "~/components/dashboard/user-sync";
 import NavigationLoader from "~/components/navigation-loader";
 import MathBackground from "~/components/homepage/math-background";
 import { I18nProvider } from "~/lib/i18n";
+import OnboardingGuard from "~/components/onboarding-guard";
 
 // Defer configuration initialization
 let configInitialized = false;
@@ -178,6 +179,8 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
         {/* Ensure user is upserted on any page after sign-in (including home) */}
         <UserSync />
+        {/* Enforce onboarding redirect rules for signed-in users */}
+        <OnboardingGuard />
         <div className="relative min-h-screen">
           <MathBackground density={0.0012} />
           <Outlet />

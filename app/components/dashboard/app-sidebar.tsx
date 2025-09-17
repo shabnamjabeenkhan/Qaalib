@@ -165,7 +165,7 @@ export function AppSidebar({
                   {/* Chapter header */}
                   <button
                     onClick={() => toggleChapterExpansion(chapter._id)}
-                    className="flex items-center gap-2 w-full rounded-lg px-3 py-2 text-left hover:bg-sidebar-accent/60 transition-colors"
+                    className="flex items-center gap-2 w-full rounded-lg px-3 py-2 text-left hover:bg-sidebar-accent/60 transition-colors outline-none focus:outline-none focus-visible:outline-none ring-0"
                   >
                     {isExpanded ? (
                       <ChevronDown size={14} className="text-muted-foreground" />

@@ -128,12 +128,12 @@ function PostCard({ post }: { post: Post }) {
         if (e.key === "Enter") navigate(`/forum/post/${post._id}`);
       }}
     >
-      <CardHeader className="pb-3">
+      <CardHeader className="pb-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 space-y-2">
             <CardTitle className="text-lg leading-tight">{post.title}</CardTitle>
             {post.tags && post.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-2">
                 {post.tags.map((tag: string) => (
                   <Badge key={tag} variant="secondary" className="text-xs">
                     {tag}
@@ -142,7 +142,7 @@ function PostCard({ post }: { post: Post }) {
               </div>
             )}
           </div>
-          <div className="flex flex-col items-center space-y-1">
+          <div className="flex flex-col items-center space-y-2">
             <Button
               variant={userVote === "upvote" ? "default" : "outline"}
               size="sm"
@@ -167,7 +167,7 @@ function PostCard({ post }: { post: Post }) {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="pt-0">
+      <CardContent className="pt-2">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <div className="flex items-center space-x-4">
             <div className="flex items-center space-x-2">
@@ -230,24 +230,24 @@ function PostCard({ post }: { post: Post }) {
 function PostCardSkeleton() {
   return (
     <Card>
-      <CardHeader className="pb-3">
+      <CardHeader className="pb-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 space-y-2">
             <Skeleton className="h-5 w-2/3" />
-            <div className="flex gap-1">
+            <div className="flex gap-2">
               <Skeleton className="h-5 w-12" />
               <Skeleton className="h-5 w-16" />
               <Skeleton className="h-5 w-10" />
             </div>
           </div>
-          <div className="flex flex-col items-center space-y-1">
+          <div className="flex flex-col items-center space-y-2">
             <Skeleton className="h-8 w-8" />
             <Skeleton className="h-4 w-6" />
             <Skeleton className="h-8 w-8" />
           </div>
         </div>
       </CardHeader>
-      <CardContent className="pt-0">
+      <CardContent className="pt-2">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <div className="flex items-center space-x-4">
             <div className="flex items-center space-x-2">
@@ -268,7 +268,7 @@ function PostCardSkeleton() {
 
 function PostListSkeleton() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {Array.from({ length: 5 }).map((_, i) => (
         <PostCardSkeleton key={i} />
       ))}
@@ -279,7 +279,7 @@ function PostListSkeleton() {
 // Search component
 function ForumSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="mb-6">
+    <div className="mb-8">
       <Input
         placeholder="Search posts..."
         value={value}
@@ -326,8 +326,8 @@ function ForumContent() {
     : postsToRender;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-8">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Button variant="ghost" asChild>
             <Link to="/">Back to Home</Link>
@@ -370,7 +370,7 @@ function ForumContent() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value={sortBy} className="space-y-4">
+        <TabsContent value={sortBy} className="mt-2 space-y-6">
           {(isLoading && !cachedPosts) || (isSearchLoading && !cachedPosts) ? (
             <PostListSkeleton />
           ) : displayPosts.length === 0 ? (
@@ -395,7 +395,7 @@ export default function ForumIndex() {
   const { userId } = useLoaderData<typeof loader>();
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
+    <div className="container mx-auto px-4 py-10 max-w-4xl">
       <Authenticated>
         <ForumContent />
       </Authenticated>

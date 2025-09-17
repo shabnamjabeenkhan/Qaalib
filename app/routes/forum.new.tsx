@@ -288,7 +288,7 @@ function NewPostForm() {
           <CardHeader>
             <CardTitle>Post Details</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
             <div>
               <Label htmlFor="title">Title *</Label>
               <Input
@@ -300,6 +300,7 @@ function NewPostForm() {
                 required
                 maxLength={200}
                 disabled={isLoading}
+                className="mt-2"
               />
               <div className="text-xs text-muted-foreground mt-1">
                 {title.length}/200 characters
@@ -314,7 +315,7 @@ function NewPostForm() {
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Describe your question or share your thoughts in detail..."
-                className="min-h-[200px] resize-y"
+                className="mt-2 min-h-[200px] resize-y"
                 required
                 maxLength={10000}
                 disabled={isLoading}

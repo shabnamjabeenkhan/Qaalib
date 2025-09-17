@@ -333,7 +333,7 @@ export const adminStudents = query({
     if (!identity) return [] as any[];
 
     // Basic admin gate (MVP): allow only configured admin email
-    const emailsRaw = (process.env.VITE_ADMIN_EMAILS as string) || (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAILS as string) || (process.env.ADMIN_EMAIL as string) || "admin@example.com";
+    const emailsRaw = (process.env.VITE_ADMIN_EMAILS as string) || (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAILS as string) || (process.env.ADMIN_EMAIL as string) || "admin@codeandcreed.tech";
     const admins = String(emailsRaw)
       .split(/[;,\s]+/)
       .map((s) => s.trim().toLowerCase())
@@ -422,7 +422,7 @@ export const adminStudentDetail = query({
   handler: withErrorLogging("progress.adminStudentDetail", async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
-    const emailsRaw = (process.env.VITE_ADMIN_EMAILS as string) || (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAILS as string) || (process.env.ADMIN_EMAIL as string) || "admin@example.com";
+    const emailsRaw = (process.env.VITE_ADMIN_EMAILS as string) || (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAILS as string) || (process.env.ADMIN_EMAIL as string) || "admin@codeandcreed.tech";
     const admins = String(emailsRaw)
       .split(/[;,\s]+/)
       .map((s) => s.trim().toLowerCase())
@@ -497,7 +497,7 @@ export const adminDailyCompletions = query({
   handler: withErrorLogging("progress.adminDailyCompletions", async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [] as { date: string; completed: number }[];
-    const emailsRaw = (process.env.VITE_ADMIN_EMAILS as string) || (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAILS as string) || (process.env.ADMIN_EMAIL as string) || "admin@example.com";
+    const emailsRaw = (process.env.VITE_ADMIN_EMAILS as string) || (process.env.VITE_ADMIN_EMAIL as string) || (process.env.ADMIN_EMAILS as string) || (process.env.ADMIN_EMAIL as string) || "admin@codeandcreed.tech";
     const admins = String(emailsRaw)
       .split(/[;,\s]+/)
       .map((s) => s.trim().toLowerCase())

@@ -1,5 +1,4 @@
-[] Wait for Domain from Zak -> Deploy to production + update indiepage + update codeandcreed page
-[] Create a logo for them + use a good favicon.
+[] Zak can be a Co-Founder of this platform (on his LinkedIn)
 
 Design components we need:
 

@@ -21,6 +21,7 @@ export const upsertOnboarding = mutation({
   args: {
     examBoard: v.optional(v.string()),
     pathway: v.optional(v.string()),
+    onboardingComplete: v.optional(v.boolean()),
     phone: v.optional(v.string()),
     smsOptIn: v.optional(v.boolean()),
   },
@@ -33,10 +34,15 @@ export const upsertOnboarding = mutation({
       .withIndex("by_user", (q: any) => q.eq("userId", identity.subject))
       .unique();
 
+    const computedComplete =
+      args.onboardingComplete === true ||
+      !!((args.examBoard ?? existing?.examBoard) && (args.pathway ?? existing?.pathway));
+
     const payload = {
       userId: identity.subject,
       examBoard: args.examBoard ?? existing?.examBoard,
       pathway: args.pathway ?? existing?.pathway,
+      onboardingComplete: computedComplete || existing?.onboardingComplete === true,
       phone: args.phone,
       smsOptIn: !!args.phone && args.smsOptIn === true,
       updatedAt: Date.now(),
