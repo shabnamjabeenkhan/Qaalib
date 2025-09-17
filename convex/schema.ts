@@ -201,6 +201,7 @@ export default defineSchema({
     authorId: v.string(), // Clerk user ID
     authorName: v.optional(v.string()),
     authorImage: v.optional(v.string()),
+    authorEmail: v.optional(v.string()),
     upvotes: v.number(),
     downvotes: v.number(),
     replyCount: v.number(),
@@ -229,6 +230,7 @@ export default defineSchema({
     authorId: v.string(), // Clerk user ID
     authorName: v.optional(v.string()),
     authorImage: v.optional(v.string()),
+    authorEmail: v.optional(v.string()),
     upvotes: v.number(),
     downvotes: v.number(),
     parentReplyId: v.optional(v.id("forum_replies")), // For nested replies

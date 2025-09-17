@@ -8,6 +8,8 @@ import { Authenticated } from "convex/react";
 import { useMutation } from "convex/react";
 import { api } from "convex/_generated/api";
 import { Button } from "~/components/ui/button";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
@@ -15,6 +17,7 @@ import { Label } from "~/components/ui/label";
 import { Badge } from "~/components/ui/badge";
 import { Link } from "react-router";
 import { useDropzone } from "react-dropzone";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { isFeatureEnabled } from "../../config";
 export async function loader(args: LoaderFunctionArgs) {
   const { request } = args;
@@ -234,6 +237,8 @@ function NewPostForm() {
   const actionData = useActionData<typeof action>();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorOpen, setErrorOpen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Handle form submission via Convex
   useEffect(() => {
@@ -242,11 +247,13 @@ function NewPostForm() {
         try {
           setIsSubmitting(true);
           const postId = await createPost(actionData.postData);
+          toast.success("Post created");
           // Redirect to the new post
           window.location.href = `/forum/post/${postId}`;
         } catch (error: any) {
           console.error("Error creating post:", error);
-          alert(error.message || "Failed to create post. Please try again.");
+          setErrorMessage(error.message || "Failed to create post. Please try again.");
+          setErrorOpen(true);
         } finally {
           setIsSubmitting(false);
         }
@@ -317,29 +324,7 @@ function NewPostForm() {
               </div>
             </div>
 
-            <div>
-              <Label>Tags (optional)</Label>
-              <TagInput tags={tags} onTagsChange={setTags} />
-              <input type="hidden" name="tags" value={tags.join(",")} />
-            </div>
-
-            <div>
-              <Label htmlFor="links">Links (optional)</Label>
-              <Textarea
-                id="links"
-                name="links"
-                value={links}
-                onChange={(e) => setLinks(e.target.value)}
-                placeholder="Add relevant links (one per line)
-https://example.com
-https://docs.example.com"
-                rows={4}
-                disabled={isLoading}
-              />
-              <div className="text-xs text-muted-foreground mt-1">
-                Add URLs starting with http:// or https://, one per line
-              </div>
-            </div>
+            {/* Tags/Links removed per UX request */}
           </CardContent>
         </Card>
 
@@ -363,10 +348,30 @@ https://docs.example.com"
             Posts are automatically moderated for content guidelines
           </div>
           <Button type="submit" disabled={isLoading || !title.trim() || !content.trim()}>
-            {isLoading ? "Creating Post..." : "Create Post"}
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating Post...
+              </>
+            ) : (
+              "Create Post"
+            )}
           </Button>
         </div>
       </Form>
+
+      <Dialog open={errorOpen} onOpenChange={setErrorOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cannot create post</DialogTitle>
+            <DialogDescription>
+              {errorMessage || "Your post could not be created due to moderation or validation."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setErrorOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

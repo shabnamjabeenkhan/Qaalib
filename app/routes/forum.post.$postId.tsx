@@ -3,18 +3,22 @@ import { redirect } from "react-router";
 import { useLoaderData, Form, useActionData, useNavigation } from "react-router";
 import { useState, useEffect } from "react";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowUp, ArrowDown, MessageSquare, User, Reply, Link as LinkIcon, ExternalLink, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, MessageSquare, User, Reply, Link as LinkIcon, ExternalLink, Trash2, ShieldCheck } from "lucide-react";
 import { Authenticated } from "convex/react";
 import { useQuery, useMutation } from "convex/react";
 import { useUser } from "@clerk/react-router";
 import { api } from "convex/_generated/api";
 import { Button } from "~/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Badge } from "~/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Textarea } from "~/components/ui/textarea";
 import { Label } from "~/components/ui/label";
 import { Link } from "react-router";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "~/components/ui/dialog";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { isFeatureEnabled } from "../../config";
 export async function loader(args: LoaderFunctionArgs) {
   const { request, params } = args;
@@ -85,6 +89,7 @@ function formatTimeAgo(timestamp: number) {
 // Reply component
 function ReplyCard({ reply, onReply }: { reply: any; onReply: (replyId: string) => void }) {
   const vote = useMutation(api.forum.vote);
+  const deleteReply = useMutation(api.forum.deleteReply);
   const userVote = useQuery(api.forum.getUserVote, { itemType: "reply", itemId: reply._id });
 
   const [showReplyForm, setShowReplyForm] = useState(false);
@@ -101,6 +106,12 @@ function ReplyCard({ reply, onReply }: { reply: any; onReply: (replyId: string) 
     }
   };
 
+  const { user } = useUser();
+  const adminEmailsRaw = (import.meta as any).env?.VITE_ADMIN_EMAILS || (import.meta as any).env?.VITE_ADMIN_EMAIL || "admin@example.com";
+  const adminEmails = String(adminEmailsRaw).split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+  const canDeleteReply = !!user && (user.id === reply.authorId || (user.emailAddresses?.[0]?.emailAddress && reply.authorEmail && user.emailAddresses[0].emailAddress.toLowerCase() === reply.authorEmail.toLowerCase()));
+  const isAdminReply = !!reply.authorEmail && adminEmails.includes(reply.authorEmail.toLowerCase());
+
   return (
     <Card className="ml-4 border-l-4 border-l-muted">
       <CardContent className="pt-4">
@@ -114,7 +125,14 @@ function ReplyCard({ reply, onReply }: { reply: any; onReply: (replyId: string) 
                 </AvatarFallback>
               </Avatar>
               <div>
-                <div className="font-medium">{reply.authorName}</div>
+                <div className="font-medium inline-flex items-center gap-1">
+                  {reply.authorName}
+                  {isAdminReply && (
+                    <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] bg-amber-100 text-amber-800 border border-amber-200">
+                      <ShieldCheck className="h-3 w-3" /> Admin
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-muted-foreground">
                   {formatTimeAgo(reply.createdAt)}
                 </div>
@@ -163,6 +181,39 @@ function ReplyCard({ reply, onReply }: { reply: any; onReply: (replyId: string) 
                 <Reply className="mr-1 h-4 w-4" />
                 Reply
               </Button>
+              {canDeleteReply && (
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Delete reply?</DialogTitle>
+                      <DialogDescription>
+                        This will permanently remove this reply and any nested replies.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => { const el = document.activeElement as HTMLElement | null; el?.click?.(); }}>Cancel</Button>
+                      <Button
+                        variant="destructive"
+                        onClick={async () => {
+                          try {
+                            await deleteReply({ replyId: reply._id });
+                            toast.success("Reply deleted");
+                          } catch (e: any) {
+                            alert(e.message || "Failed to delete reply");
+                          }
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              )}
             </div>
 
             {showReplyForm && (
@@ -219,6 +270,8 @@ function ReplyForm({
   const actionData = useActionData<typeof action>();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorOpen, setErrorOpen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Handle form submission via Convex
   useEffect(() => {
@@ -236,7 +289,8 @@ function ReplyForm({
           onSuccess?.();
         } catch (error: any) {
           console.error("Error creating reply:", error);
-          alert(error.message || "Failed to create reply. Please try again.");
+          setErrorMessage(error.message || "Failed to create reply. Please try again.");
+          setErrorOpen(true);
         } finally {
           setIsSubmitting(false);
         }
@@ -246,7 +300,15 @@ function ReplyForm({
     }
   }, [actionData, createReply, parentReplyId, onSuccess]);
 
+  useEffect(() => {
+    if (actionData && "error" in actionData && actionData.error) {
+      setErrorMessage(actionData.error);
+      setErrorOpen(true);
+    }
+  }, [actionData]);
+
   const isLoading = navigation.state === "submitting" || isSubmitting;
+  const tooShort = content.trim().length < 5;
 
   return (
     <Form method="post" className="space-y-4">
@@ -269,7 +331,7 @@ function ReplyForm({
           <input type="hidden" name="parentReplyId" value={parentReplyId} />
         )}
         <div className="text-xs text-muted-foreground mt-1">
-          {content.length}/5,000 characters
+          {content.length}/5,000 characters {tooShort && <span className="text-destructive">(min 5)</span>}
         </div>
       </div>
 
@@ -288,11 +350,25 @@ function ReplyForm({
               Cancel
             </Button>
           )}
-          <Button type="submit" disabled={isLoading || !content.trim()}>
+          <Button type="submit" disabled={isLoading || tooShort}>
             {isLoading ? "Posting..." : "Post Reply"}
           </Button>
         </div>
       </div>
+
+      <Dialog open={errorOpen} onOpenChange={setErrorOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cannot post reply</DialogTitle>
+            <DialogDescription>
+              {errorMessage || "Your reply could not be posted due to moderation or validation."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setErrorOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Form>
   );
 }
@@ -304,14 +380,18 @@ function PostDetailContent({ postId }: { postId: string }) {
   const vote = useMutation(api.forum.vote);
   const deletePost = useMutation(api.forum.deletePost);
   const userVote = useQuery(api.forum.getUserVote, { itemType: "post", itemId: postId });
+  const [replySort, setReplySort] = useState<"earliest" | "most-upvoted" | "latest">("earliest");
 
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Check if the current user is the post author
   const isPostAuthor = user && post && user.id === post.authorId;
 
+  const isOwnPost = user && post && user.id === post.authorId;
+
   const handleVote = async (voteType: "upvote" | "downvote") => {
     try {
+      if (isOwnPost) return;
       await vote({
         itemType: "post",
         itemId: postId,
@@ -323,14 +403,10 @@ function PostDetailContent({ postId }: { postId: string }) {
   };
 
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this post? This action cannot be undone and will also delete all replies.")) {
-      return;
-    }
-
     try {
       setIsDeleting(true);
       await deletePost({ postId: postId as any });
-      // Redirect to forum after successful deletion
+      toast.success("Post deleted");
       window.location.href = "/forum";
     } catch (error: any) {
       console.error("Error deleting post:", error);
@@ -369,6 +445,11 @@ function PostDetailContent({ postId }: { postId: string }) {
           <Link to="/forum">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back to Forum
+          </Link>
+        </Button>
+        <Button variant="ghost" asChild>
+          <Link to="/">
+            Back to Home
           </Link>
         </Button>
       </div>
@@ -411,16 +492,33 @@ function PostDetailContent({ postId }: { postId: string }) {
                 </div>
 
                 {isPostAuthor && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleDelete}
-                    disabled={isDeleting}
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                  >
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    {isDeleting ? "Deleting..." : "Delete"}
-                  </Button>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isDeleting}
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        {isDeleting ? "Deleting..." : "Delete"}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Delete post?</DialogTitle>
+                        <DialogDescription>
+                          This will permanently remove the post and all replies.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => { const el = document.activeElement as HTMLElement | null; el?.click?.(); }}>Cancel</Button>
+                        <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+                          {isDeleting ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting...</>) : "Confirm Delete"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 )}
               </div>
             </div>
@@ -431,6 +529,7 @@ function PostDetailContent({ postId }: { postId: string }) {
                 size="sm"
                 onClick={() => handleVote("upvote")}
                 className="h-8 w-8 p-0"
+                disabled={isOwnPost}
               >
                 <ArrowUp className="h-4 w-4" />
               </Button>
@@ -442,6 +541,7 @@ function PostDetailContent({ postId }: { postId: string }) {
                 size="sm"
                 onClick={() => handleVote("downvote")}
                 className="h-8 w-8 p-0"
+                disabled={isOwnPost}
               >
                 <ArrowDown className="h-4 w-4" />
               </Button>
@@ -499,11 +599,31 @@ function PostDetailContent({ postId }: { postId: string }) {
       {/* Replies */}
       {post.replies && post.replies.length > 0 && (
         <div className="space-y-4">
-          <h3 className="text-xl font-bold">
-            Replies ({post.replies.length})
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-xl font-bold">Replies ({post.replies.length})</h3>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Sort</span>
+              <Select value={replySort} onValueChange={(v: any) => setReplySort(v)}>
+                <SelectTrigger className="h-8 w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="earliest">Earliest</SelectItem>
+                  <SelectItem value="most-upvoted">Most upvoted</SelectItem>
+                  <SelectItem value="latest">Latest</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
-          {post.replies
+          {(post.replies as any[])
+            .slice()
+            .sort((a, b) => {
+              const value = replySort;
+              if (value === "latest") return (b.createdAt ?? 0) - (a.createdAt ?? 0);
+              if (value === "most-upvoted") return (b.score ?? 0) - (a.score ?? 0);
+              return (a.createdAt ?? 0) - (b.createdAt ?? 0);
+            })
             .filter((reply: any) => !reply.parentReplyId) // Only show top-level replies
             .map((reply: any) => (
               <div key={reply._id} className="space-y-4">
@@ -515,7 +635,14 @@ function PostDetailContent({ postId }: { postId: string }) {
                 />
 
                 {/* Show nested replies */}
-                {post.replies
+                {(post.replies as any[])
+                  .slice()
+                  .sort((a, b) => {
+                    const value = replySort;
+                    if (value === "latest") return (b.createdAt ?? 0) - (a.createdAt ?? 0);
+                    if (value === "most-upvoted") return (b.score ?? 0) - (a.score ?? 0);
+                    return (a.createdAt ?? 0) - (b.createdAt ?? 0);
+                  })
                   .filter((r: any) => r.parentReplyId === reply._id)
                   .map((nestedReply: any) => (
                     <div key={nestedReply._id} className="ml-8">

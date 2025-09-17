@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { Id } from "./_generated/dataModel";
 import { getId } from "./utils";
 
 // Built-in profanity filter - works in Convex environment
@@ -369,6 +370,7 @@ export const createPost = mutation({
       authorId: identity.subject,
       authorName: identity.name || "Anonymous",
       authorImage: identity.pictureUrl,
+      authorEmail: identity.email,
       upvotes: 0,
       downvotes: 0,
       replyCount: 0,
@@ -435,6 +437,7 @@ export const createReply = mutation({
       authorId: identity.subject,
       authorName: identity.name || "Anonymous",
       authorImage: identity.pictureUrl,
+      authorEmail: identity.email,
       upvotes: 0,
       downvotes: 0,
       parentReplyId: args.parentReplyId,
@@ -477,6 +480,14 @@ export const vote = mutation({
       throw new Error("Must be authenticated to vote");
     }
 
+    // Disallow voting on your own post
+    if (args.itemType === "post") {
+      const post = await ctx.db.get(args.itemId as unknown as Id<"forum_posts">);
+      if (post && post.authorId === identity.subject) {
+        throw new Error("You cannot vote on your own post");
+      }
+    }
+
     // Check if user has already voted on this item
     const existingVote = await ctx.db
       .query("forum_votes")
@@ -513,6 +524,90 @@ export const vote = mutation({
       });
       return { action: "created" };
     }
+  },
+});
+
+// Delete a reply (and its nested children) if the current user's email matches the reply author's email
+export const deleteReply = mutation({
+  args: {
+    replyId: getId("forum_replies"),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+
+    if (!identity) {
+      throw new Error("Must be authenticated to delete a reply");
+    }
+
+    const rootReply = await ctx.db.get(args.replyId);
+    if (!rootReply) {
+      throw new Error("Reply not found");
+    }
+
+    // Fetch author user record to compare emails
+    const authorUser = await ctx.db
+      .query("users")
+      .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", rootReply.authorId))
+      .unique();
+
+    const currentEmail = identity.email?.toLowerCase();
+    const authorEmail = authorUser?.email?.toLowerCase();
+
+    const isOwnerBySubject = identity.subject === rootReply.authorId;
+    const isOwnerByEmail = !!currentEmail && !!authorEmail && currentEmail === authorEmail;
+
+    if (!isOwnerBySubject && !isOwnerByEmail) {
+      throw new Error("You can only delete your own replies");
+    }
+
+    // Collect all descendant replies (BFS) starting from the target
+    const toDelete: Array<typeof rootReply> = [] as any;
+    const queue: Array<typeof rootReply> = [rootReply] as any;
+    while (queue.length) {
+      const r: any = queue.shift();
+      toDelete.push(r);
+      const children = await ctx.db
+        .query("forum_replies")
+        .withIndex("by_parent")
+        .filter((q) => q.eq(q.field("parentReplyId"), r._id))
+        .collect();
+      for (const child of children) queue.push(child as any);
+    }
+
+    // Delete votes and moderation records for each reply, then delete the reply
+    for (const reply of toDelete) {
+      const replyVotes = await ctx.db
+        .query("forum_votes")
+        .withIndex("by_item")
+        .filter((q) =>
+          q.and(q.eq(q.field("itemType"), "reply"), q.eq(q.field("itemId"), reply._id.toString())),
+        )
+        .collect();
+      for (const vote of replyVotes) {
+        await ctx.db.delete(vote._id);
+      }
+
+      const moderationRecords = await ctx.db
+        .query("forum_moderation")
+        .withIndex("by_item")
+        .filter((q) =>
+          q.and(q.eq(q.field("itemType"), "reply"), q.eq(q.field("itemId"), reply._id.toString())),
+        )
+        .collect();
+      for (const record of moderationRecords) {
+        await ctx.db.delete(record._id);
+      }
+
+      await ctx.db.delete(reply._id);
+    }
+
+    // Decrement the parent post's replyCount by number of deleted replies
+    const post = await ctx.db.get(rootReply.postId);
+    if (post && (post as any).replyCount !== undefined) {
+      await ctx.db.patch(post._id, { replyCount: Math.max(0, (post as any).replyCount - toDelete.length) });
+    }
+
+    return { success: true, deleted: toDelete.length };
   },
 });
 
@@ -596,94 +691,5 @@ export const searchPosts = query({
     );
 
     return postsWithVotes;
-  },
-});
-
-// Delete a post and all its replies
-export const deletePost = mutation({
-  args: {
-    postId: getId("forum_posts"),
-  },
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (!identity) {
-      throw new Error("Must be authenticated to delete a post");
-    }
-
-    // Get the post to verify ownership
-    const post = await ctx.db.get(args.postId);
-    if (!post) {
-      throw new Error("Post not found");
-    }
-
-    // Check if the user is the author
-    if (post.authorId !== identity.subject) {
-      throw new Error("You can only delete your own posts");
-    }
-
-    // Delete all replies to this post
-    const replies = await ctx.db
-      .query("forum_replies")
-      .withIndex("by_post")
-      .filter((q) => q.eq(q.field("postId"), args.postId))
-      .collect();
-
-    // Delete all votes for replies
-    for (const reply of replies) {
-      const replyVotes = await ctx.db
-        .query("forum_votes")
-        .withIndex("by_item")
-        .filter((q) =>
-          q.and(
-            q.eq(q.field("itemType"), "reply"),
-            q.eq(q.field("itemId"), reply._id.toString())
-          )
-        )
-        .collect();
-
-      for (const vote of replyVotes) {
-        await ctx.db.delete(vote._id);
-      }
-
-      await ctx.db.delete(reply._id);
-    }
-
-    // Delete all votes for the post
-    const postVotes = await ctx.db
-      .query("forum_votes")
-      .withIndex("by_item")
-      .filter((q) =>
-        q.and(
-          q.eq(q.field("itemType"), "post"),
-          q.eq(q.field("itemId"), args.postId.toString())
-        )
-      )
-      .collect();
-
-    for (const vote of postVotes) {
-      await ctx.db.delete(vote._id);
-    }
-
-    // Delete moderation records
-    const moderationRecords = await ctx.db
-      .query("forum_moderation")
-      .withIndex("by_item")
-      .filter((q) =>
-        q.and(
-          q.eq(q.field("itemType"), "post"),
-          q.eq(q.field("itemId"), args.postId.toString())
-        )
-      )
-      .collect();
-
-    for (const record of moderationRecords) {
-      await ctx.db.delete(record._id);
-    }
-
-    // Finally, delete the post itself
-    await ctx.db.delete(args.postId);
-
-    return { success: true };
   },
 });
