@@ -81,34 +81,14 @@ export default function Success() {
     }
   }, [subscription, isSignedIn]);
 
-  // Avoid flashing Access Denied while Clerk is hydrating
-  if (!isLoaded) {
+  // Avoid flashing Access Denied while Clerk is hydrating or before Clerk sets isSignedIn
+  if (!isLoaded || !isSignedIn) {
     return (
       <section className="flex flex-col items-center justify-center min-h-screen px-4">
         <div className="flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span>Loading…</span>
         </div>
-      </section>
-    );
-  }
-
-  if (!isSignedIn) {
-    return (
-      <section className="flex flex-col items-center justify-center min-h-screen px-4">
-        <Card className="max-w-md w-full text-center">
-          <CardHeader>
-            <CardTitle className="text-2xl">Access Denied</CardTitle>
-            <CardDescription>
-              Please sign in to view your subscription details.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full">
-              <Link to="/sign-in">Sign In</Link>
-            </Button>
-          </CardContent>
-        </Card>
       </section>
     );
   }

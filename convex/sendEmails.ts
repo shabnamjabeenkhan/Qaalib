@@ -9,6 +9,16 @@ export const resend: Resend = new Resend(components.resend, {
   testMode: false, // Set to false to allow sending to real email addresses
 });
 
+// Centralized feature flag for email sending on Convex runtime
+function isEmailSendingEnabled(): boolean {
+  // Respect explicit disable flags if set in Convex env
+  if (process.env.EMAIL_ENABLED === "false" || process.env.RESEND_ENABLED === "false") {
+    return false;
+  }
+  // Require API key to actually send
+  return !!process.env.RESEND_API_KEY;
+}
+
 export const handleEmailEvent = internalMutation({
   args: {
     id: vEmailId,
@@ -40,6 +50,10 @@ export const sendTestEmailToAddress = action({
     message: v.optional(v.string())
   },
   handler: withErrorLogging("sendEmails.sendTestEmailToAddress", async (ctx, { toEmail, subject, message }) => {
+    if (!isEmailSendingEnabled()) {
+      console.info("Email disabled or not configured; skipping sendTestEmailToAddress.");
+      return { success: false as const, message: "Email disabled or not configured" } as const;
+    }
     // Check if user is authenticated
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
@@ -69,6 +83,10 @@ export const sendTestEmailToAddress = action({
 export const sendWelcomeEmail = internalMutation({
   args: { email: v.string(), name: v.string() },
   handler: withErrorLogging("sendEmails.sendWelcomeEmail", async (ctx, { email, name }) => {
+    if (!isEmailSendingEnabled()) {
+      console.info("Email disabled or not configured; skipping sendWelcomeEmail for", email);
+      return;
+    }
     const fromEmail = process.env.SENDER_EMAIL || "welcome@resend.dev";
     const companyName = process.env.COMPANY_NAME || "Qaalib";
     

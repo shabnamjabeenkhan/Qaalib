@@ -6,17 +6,10 @@ import { withErrorLogging } from "./logging";
 export const findUserByToken = query({
   args: { tokenIdentifier: v.string() },
   handler: withErrorLogging("users.findUserByToken", async (ctx, args) => {
-    // Get the user's identity from the auth context
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (!identity) {
-      return null;
-    }
-
-    // Check if we've already stored this identity before
+    // Look up by the provided tokenIdentifier (subject)
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", identity.subject))
+      .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", args.tokenIdentifier))
       .unique();
 
     if (user !== null) {
@@ -35,37 +28,139 @@ export const upsertUser = mutation({
       return null;
     }
 
-    // Check if user exists
-    const existingUser = await ctx.db
+    // 1) Try by tokenIdentifier (subject)
+    const existingByToken = await ctx.db
       .query("users")
       .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", identity.subject))
       .unique();
 
-    if (existingUser) {
-      // Update if needed
-      if (
-        existingUser.name !== identity.name ||
-        existingUser.email !== identity.email
-      ) {
-        await ctx.db.patch(existingUser._id, {
+    if (existingByToken) {
+      if (existingByToken.name !== identity.name || existingByToken.email !== identity.email) {
+        await ctx.db.patch(existingByToken._id, { name: identity.name, email: identity.email });
+      }
+      return existingByToken;
+    }
+
+    // 2) Merge by email if a user exists with same email but different subject
+    const email = identity.email?.trim().toLowerCase();
+    let mergedUser = null as any;
+    if (email) {
+      const existingByEmail = await ctx.db
+        .query("users")
+        .withIndex("by_email", (q: any) => q.eq("email", email))
+        .unique();
+
+      if (existingByEmail) {
+        const oldSubject = existingByEmail.tokenIdentifier as string;
+        const newSubject = identity.subject as string;
+
+        // Patch the user row to the new subject + latest profile fields
+        await ctx.db.patch(existingByEmail._id, {
+          tokenIdentifier: newSubject,
           name: identity.name,
           email: identity.email,
         });
+
+        // Cascade update related tables from oldSubject -> newSubject
+        async function relinkAll() {
+          // subscriptions
+          for await (const row of ctx.db
+            .query("subscriptions")
+            .withIndex("userId", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // profiles
+          for await (const row of ctx.db
+            .query("profiles")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // entitlements
+          for await (const row of ctx.db
+            .query("entitlements")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // sms_notifications
+          for await (const row of ctx.db
+            .query("sms_notifications")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // user_module_progress
+          for await (const row of ctx.db
+            .query("user_module_progress")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // user_progress_events
+          for await (const row of ctx.db
+            .query("user_progress_events")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // user_notes
+          for await (const row of ctx.db
+            .query("user_notes")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // view_events
+          for await (const row of ctx.db
+            .query("view_events")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // forum_posts (authorId)
+          for await (const row of ctx.db
+            .query("forum_posts")
+            .withIndex("by_author", (q: any) => q.eq("authorId", oldSubject))) {
+            await ctx.db.patch(row._id, { authorId: newSubject });
+          }
+          // forum_replies (authorId)
+          for await (const row of ctx.db
+            .query("forum_replies")
+            .withIndex("by_author", (q: any) => q.eq("authorId", oldSubject))) {
+            await ctx.db.patch(row._id, { authorId: newSubject });
+          }
+          // forum_votes (userId)
+          for await (const row of ctx.db
+            .query("forum_votes")
+            .withIndex("by_user", (q: any) => q.eq("userId", oldSubject))) {
+            await ctx.db.patch(row._id, { userId: newSubject });
+          }
+          // forum_moderation (moderatorId)
+          for await (const row of ctx.db
+            .query("forum_moderation")
+            .withIndex("by_moderator", (q: any) => q.eq("moderatorId", oldSubject))) {
+            await ctx.db.patch(row._id, { moderatorId: newSubject });
+          }
+        }
+
+        await relinkAll();
+        mergedUser = await ctx.db.get(existingByEmail._id);
+        return mergedUser;
       }
-      return existingUser;
     }
 
-    // Create new user
+    // 3) Create a new user
     const userId = await ctx.db.insert("users", {
       name: identity.name,
       email: identity.email,
       tokenIdentifier: identity.subject,
     });
 
-    await ctx.scheduler.runAfter(0, internal.sendEmails.sendWelcomeEmail, {
-      email: identity.email!,
-      name: identity.name!,
-    });
+    // Only schedule welcome email if emailing is enabled and configured
+    const emailEnabled =
+      (process.env.EMAIL_ENABLED ?? "") !== "false" &&
+      (process.env.RESEND_ENABLED ?? "") !== "false" &&
+      !!process.env.RESEND_API_KEY;
+    if (emailEnabled) {
+      await ctx.scheduler.runAfter(0, internal.sendEmails.sendWelcomeEmail, {
+        email: identity.email!,
+        name: identity.name!,
+      });
+    }
 
     return await ctx.db.get(userId);
   }),

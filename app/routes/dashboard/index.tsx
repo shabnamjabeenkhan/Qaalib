@@ -289,9 +289,17 @@ function MainLearningPanel() {
   const slug = requestedVideoSlug || fallbackSlug;
   const data = useQuery(api.videos.getVideoBySlug, slug !== undefined ? { slug } : undefined as any);
   const subStatus = useQuery(api.subscriptions.checkUserSubscriptionStatus as any, {} as any);
-  const hasActiveSubscription = !!subStatus?.hasActiveSubscription;
+  const isSubLoading = subStatus === undefined;
+  const hasActiveSubscription = subStatus?.hasActiveSubscription === true;
   const isAdmin = false; // admin already sees uploader elsewhere; admin bypass lock
-  const isLocked = !!(selectedModule && data && !isAdmin && !hasActiveSubscription && !data?.video?.previewUnlocked);
+  const isLocked = !!(
+    selectedModule &&
+    data &&
+    !isAdmin &&
+    !isSubLoading &&
+    !hasActiveSubscription &&
+    !data?.video?.previewUnlocked
+  );
 
   // plans (monthly/yearly) for inline overlay
   const getPlans = useAction(api.subscriptions.getAvailablePlansQuery as any);
@@ -399,6 +407,10 @@ function MainLearningPanel() {
         <CardContent>
           <div className="aspect-video w-full rounded bg-muted relative overflow-hidden">
             {isLoadingList || isLoadingVideo ? (
+              <div className="absolute inset-0">
+                <BorderTrail className="bg-primary/60" />
+              </div>
+            ) : isSubLoading ? (
               <div className="absolute inset-0">
                 <BorderTrail className="bg-primary/60" />
               </div>
