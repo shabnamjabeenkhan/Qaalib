@@ -175,6 +175,7 @@ export const createCheckoutSession = action({
       successUrl: `${process.env.FRONTEND_URL}/success`,
       metadata: {
         userId: user.tokenIdentifier,
+        email: user.email || "",
       },
     });
 
@@ -326,41 +327,46 @@ export const handleWebhookEvent = mutation({
     try {
 
     switch (eventType) {
-      case "subscription.created":
-        console.log("📝 Creating new subscription record for userId:", args.body.data.metadata.userId);
-        // Insert new subscription
+      case "subscription.created": {
+        const meta = args.body.data.metadata || {};
+        let subject = meta.userId as string | undefined;
+        const email = (meta.email as string | undefined)?.trim().toLowerCase();
+
+        // If we didn't find a matching user for the subject, try reconciling by email
+        if (email) {
+          const userByEmail = await ctx.db
+            .query("users")
+            .withIndex("by_email", (q: any) => q.eq("email", email))
+            .unique();
+          if (userByEmail) {
+            subject = userByEmail.tokenIdentifier || subject;
+          }
+        }
+
+        console.log("📝 Creating new subscription record for userId:", subject);
         await ctx.db.insert("subscriptions", {
           polarId: args.body.data.id,
           polarPriceId: args.body.data.price_id,
           currency: args.body.data.currency,
           interval: args.body.data.recurring_interval,
-          userId: args.body.data.metadata.userId,
+          userId: subject,
           status: args.body.data.status,
-          currentPeriodStart: new Date(
-            args.body.data.current_period_start
-          ).getTime(),
-          currentPeriodEnd: new Date(
-            args.body.data.current_period_end
-          ).getTime(),
+          currentPeriodStart: new Date(args.body.data.current_period_start).getTime(),
+          currentPeriodEnd: new Date(args.body.data.current_period_end).getTime(),
           cancelAtPeriodEnd: args.body.data.cancel_at_period_end,
           amount: args.body.data.amount,
           startedAt: new Date(args.body.data.started_at).getTime(),
-          endedAt: args.body.data.ended_at
-            ? new Date(args.body.data.ended_at).getTime()
-            : undefined,
-          canceledAt: args.body.data.canceled_at
-            ? new Date(args.body.data.canceled_at).getTime()
-            : undefined,
-          customerCancellationReason:
-            args.body.data.customer_cancellation_reason || undefined,
-          customerCancellationComment:
-            args.body.data.customer_cancellation_comment || undefined,
+          endedAt: args.body.data.ended_at ? new Date(args.body.data.ended_at).getTime() : undefined,
+          canceledAt: args.body.data.canceled_at ? new Date(args.body.data.canceled_at).getTime() : undefined,
+          customerCancellationReason: args.body.data.customer_cancellation_reason || undefined,
+          customerCancellationComment: args.body.data.customer_cancellation_comment || undefined,
           metadata: args.body.data.metadata || {},
           customFieldData: args.body.data.custom_field_data || {},
           customerId: args.body.data.customer_id,
         });
         console.log("✅ Subscription record created successfully");
         break;
+      }
 
       case "subscription.updated":
         // Find existing subscription

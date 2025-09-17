@@ -343,6 +343,122 @@ export const adminDeleteUserByEmail = mutation({
   }),
 });
 
+// Admin tool to relink all rows from an old subject to a new subject
+export const adminRelinkUserSubject = mutation({
+  args: {
+    oldSubject: v.string(),
+    newSubject: v.string(),
+  },
+  returns: v.object({
+    updated: v.object({
+      subscriptions: v.number(),
+      profiles: v.number(),
+      entitlements: v.number(),
+      sms_notifications: v.number(),
+      user_module_progress: v.number(),
+      user_progress_events: v.number(),
+      user_notes: v.number(),
+      view_events: v.number(),
+      forum_posts: v.number(),
+      forum_replies: v.number(),
+      forum_votes: v.number(),
+      forum_moderation: v.number(),
+      userRow: v.number(),
+    }),
+  }),
+  handler: withErrorLogging("users.adminRelinkUserSubject", async (ctx, args) => {
+    const { oldSubject, newSubject } = args;
+
+    let nSubs = 0, nProfiles = 0, nEnt = 0, nSms = 0, nUmp = 0, nUpe = 0, nNotes = 0, nViews = 0, nPosts = 0, nReplies = 0, nVotes = 0, nMods = 0, nUserRow = 0;
+
+    // Update main user row if present
+    const existingByToken = await ctx.db
+      .query("users")
+      .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", oldSubject))
+      .unique();
+    if (existingByToken) {
+      await ctx.db.patch(existingByToken._id, { tokenIdentifier: newSubject });
+      nUserRow = 1;
+    }
+
+    async function forEachPatch<T>(iter: AsyncIterable<T>, patch: (row: any) => Promise<void>): Promise<number> {
+      let n = 0;
+      for await (const row of iter as any) {
+        await patch(row);
+        n++;
+      }
+      return n;
+    }
+
+    nSubs = await forEachPatch(
+      ctx.db.query("subscriptions").withIndex("userId", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nProfiles = await forEachPatch(
+      ctx.db.query("profiles").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nEnt = await forEachPatch(
+      ctx.db.query("entitlements").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nSms = await forEachPatch(
+      ctx.db.query("sms_notifications").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nUmp = await forEachPatch(
+      ctx.db.query("user_module_progress").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nUpe = await forEachPatch(
+      ctx.db.query("user_progress_events").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nNotes = await forEachPatch(
+      ctx.db.query("user_notes").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nViews = await forEachPatch(
+      ctx.db.query("view_events").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nPosts = await forEachPatch(
+      ctx.db.query("forum_posts").withIndex("by_author", (q: any) => q.eq("authorId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { authorId: newSubject }),
+    );
+    nReplies = await forEachPatch(
+      ctx.db.query("forum_replies").withIndex("by_author", (q: any) => q.eq("authorId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { authorId: newSubject }),
+    );
+    nVotes = await forEachPatch(
+      ctx.db.query("forum_votes").withIndex("by_user", (q: any) => q.eq("userId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { userId: newSubject }),
+    );
+    nMods = await forEachPatch(
+      ctx.db.query("forum_moderation").withIndex("by_moderator", (q: any) => q.eq("moderatorId", oldSubject)),
+      (row) => ctx.db.patch(row._id, { moderatorId: newSubject }),
+    );
+
+    return {
+      updated: {
+        subscriptions: nSubs,
+        profiles: nProfiles,
+        entitlements: nEnt,
+        sms_notifications: nSms,
+        user_module_progress: nUmp,
+        user_progress_events: nUpe,
+        user_notes: nNotes,
+        view_events: nViews,
+        forum_posts: nPosts,
+        forum_replies: nReplies,
+        forum_votes: nVotes,
+        forum_moderation: nMods,
+        userRow: nUserRow,
+      },
+    } as const;
+  }),
+});
+
 // Internal version without auth checks; run this from the Convex dashboard.
 export const internalDeleteUserByEmail = internalMutation({
   args: {
