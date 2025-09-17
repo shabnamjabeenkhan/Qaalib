@@ -20,9 +20,14 @@ const routes: RouteConfig = [
   
   // Success route (after checkout)
   route("success", "routes/success.tsx"),
-  
+
   // Onboarding route
   route("onboarding", "routes/onboarding.tsx"),
+
+  // Forum routes (always included, auth-protected in components)
+  route("forum", "routes/forum._index.tsx"),
+  route("forum/new", "routes/forum.new.tsx"),
+  route("forum/post/:postId", "routes/forum.post.$postId.tsx"),
 
   // Standalone Admin route (no dashboard layout/sidebar)
   route("admin", "routes/admin.tsx"),

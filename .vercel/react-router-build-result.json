@@ -17,6 +17,9 @@
       "routes/post-signup": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
       "routes/success": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
       "routes/onboarding": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
+      "routes/forum._index": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
+      "routes/forum.new": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
+      "routes/forum.post.$postId": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
       "routes/admin": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
       "routes/admin-students": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
       "routes/admin-student.$userId": "nodejs_eyJydW50aW1lIjoibm9kZWpzIn0",
@@ -95,6 +98,33 @@
         "parentId": "root",
         "file": "app/routes/onboarding.tsx",
         "path": "onboarding",
+        "config": {
+          "runtime": "nodejs"
+        }
+      },
+      "routes/forum._index": {
+        "id": "routes/forum._index",
+        "parentId": "root",
+        "file": "app/routes/forum._index.tsx",
+        "path": "forum",
+        "config": {
+          "runtime": "nodejs"
+        }
+      },
+      "routes/forum.new": {
+        "id": "routes/forum.new",
+        "parentId": "root",
+        "file": "app/routes/forum.new.tsx",
+        "path": "forum/new",
+        "config": {
+          "runtime": "nodejs"
+        }
+      },
+      "routes/forum.post.$postId": {
+        "id": "routes/forum.post.$postId",
+        "parentId": "root",
+        "file": "app/routes/forum.post.$postId.tsx",
+        "path": "forum/post/:postId",
         "config": {
           "runtime": "nodejs"
         }
@@ -207,9 +237,9 @@
     }
   },
   "reactRouterConfig": {
-    "appDirectory": "/Users/our-rahmaan/Desktop/qaalib/app",
+    "appDirectory": "/private/var/folders/mg/m1966hsd6pq9jgq40h4vqv7h0000gq/T/vibe-kanban/worktrees/vk-21d4-add-a-foru/app",
     "basename": "/",
-    "buildDirectory": "/Users/our-rahmaan/Desktop/qaalib/build",
+    "buildDirectory": "/private/var/folders/mg/m1966hsd6pq9jgq40h4vqv7h0000gq/T/vibe-kanban/worktrees/vk-21d4-add-a-foru/build",
     "future": {
       "unstable_middleware": false,
       "unstable_optimizeDeps": false,
@@ -264,6 +294,24 @@
         "parentId": "root",
         "file": "routes/onboarding.tsx",
         "path": "onboarding"
+      },
+      "routes/forum._index": {
+        "id": "routes/forum._index",
+        "parentId": "root",
+        "file": "routes/forum._index.tsx",
+        "path": "forum"
+      },
+      "routes/forum.new": {
+        "id": "routes/forum.new",
+        "parentId": "root",
+        "file": "routes/forum.new.tsx",
+        "path": "forum/new"
+      },
+      "routes/forum.post.$postId": {
+        "id": "routes/forum.post.$postId",
+        "parentId": "root",
+        "file": "routes/forum.post.$postId.tsx",
+        "path": "forum/post/:postId"
       },
       "routes/admin": {
         "id": "routes/admin",
@@ -377,6 +425,18 @@
           {
             "file": "routes/onboarding.tsx",
             "path": "onboarding"
+          },
+          {
+            "file": "routes/forum._index.tsx",
+            "path": "forum"
+          },
+          {
+            "file": "routes/forum.new.tsx",
+            "path": "forum/new"
+          },
+          {
+            "file": "routes/forum.post.$postId.tsx",
+            "path": "forum/post/:postId"
           },
           {
             "file": "routes/admin.tsx",

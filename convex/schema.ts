@@ -193,4 +193,83 @@ export default defineSchema({
     content: v.optional(v.string()),
     updatedAt: v.number(),
   }).index("by_user_module", ["userId", "moduleId"]),
+
+  // Forum functionality
+  forum_posts: defineTable({
+    title: v.string(),
+    content: v.string(),
+    authorId: v.string(), // Clerk user ID
+    authorName: v.optional(v.string()),
+    authorImage: v.optional(v.string()),
+    authorEmail: v.optional(v.string()),
+    upvotes: v.number(),
+    downvotes: v.number(),
+    replyCount: v.number(),
+    isModerated: v.boolean(),
+    isPinned: v.optional(v.boolean()),
+    tags: v.optional(v.array(v.string())),
+    attachments: v.optional(v.array(v.object({
+      type: v.union(v.literal("image"), v.literal("link")),
+      url: v.string(),
+      title: v.optional(v.string()),
+      storageId: v.optional(v.id("_storage"))
+    }))),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    lastActivityAt: v.number(),
+  })
+    .index("by_author", ["authorId"])
+    .index("by_created", ["createdAt"])
+    .index("by_activity", ["lastActivityAt"])
+    .index("by_trending", ["upvotes", "createdAt"])
+    .index("by_moderated", ["isModerated"]),
+
+  forum_replies: defineTable({
+    postId: v.id("forum_posts"),
+    content: v.string(),
+    authorId: v.string(), // Clerk user ID
+    authorName: v.optional(v.string()),
+    authorImage: v.optional(v.string()),
+    authorEmail: v.optional(v.string()),
+    upvotes: v.number(),
+    downvotes: v.number(),
+    parentReplyId: v.optional(v.id("forum_replies")), // For nested replies
+    isModerated: v.boolean(),
+    attachments: v.optional(v.array(v.object({
+      type: v.union(v.literal("image"), v.literal("link")),
+      url: v.string(),
+      title: v.optional(v.string()),
+      storageId: v.optional(v.id("_storage"))
+    }))),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_post", ["postId", "createdAt"])
+    .index("by_author", ["authorId"])
+    .index("by_parent", ["parentReplyId"])
+    .index("by_moderated", ["isModerated"]),
+
+  forum_votes: defineTable({
+    userId: v.string(), // Clerk user ID
+    itemType: v.union(v.literal("post"), v.literal("reply")),
+    itemId: v.string(), // post or reply ID
+    voteType: v.union(v.literal("upvote"), v.literal("downvote")),
+    createdAt: v.number(),
+  })
+    .index("by_user_item", ["userId", "itemType", "itemId"])
+    .index("by_item", ["itemType", "itemId"]),
+
+  forum_moderation: defineTable({
+    itemType: v.union(v.literal("post"), v.literal("reply")),
+    itemId: v.string(),
+    moderatorId: v.optional(v.string()),
+    reason: v.string(),
+    action: v.union(v.literal("approved"), v.literal("rejected"), v.literal("flagged")),
+    originalContent: v.optional(v.string()),
+    moderatedContent: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_item", ["itemType", "itemId"])
+    .index("by_moderator", ["moderatorId"])
+    .index("by_action", ["action"]),
 });

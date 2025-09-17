@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as forum from "../forum.js";
 import type * as http from "../http.js";
 import type * as logging from "../logging.js";
 import type * as modules from "../modules.js";
@@ -17,6 +18,7 @@ import type * as resources from "../resources.js";
 import type * as sendEmails from "../sendEmails.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as users from "../users.js";
+import type * as utils from "../utils.js";
 import type * as videos from "../videos.js";
 
 import type {
@@ -34,6 +36,7 @@ import type {
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  forum: typeof forum;
   http: typeof http;
   logging: typeof logging;
   modules: typeof modules;
@@ -43,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   sendEmails: typeof sendEmails;
   subscriptions: typeof subscriptions;
   users: typeof users;
+  utils: typeof utils;
   videos: typeof videos;
 }>;
 declare const fullApiWithMounts: typeof fullApi;
