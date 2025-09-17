@@ -140,4 +140,25 @@ export const listOrphanedModules = query({
   }),
 });
 
+// Bulk update ordering (and optionally chapter) for a list of modules.
+// If targetChapterId is null, modules are moved to "orphaned" (no chapter).
+export const updateModuleOrdersBulk = mutation({
+  args: {
+    ids: v.array(v.id("modules")),
+    targetChapterId: v.union(v.id("chapters"), v.null()),
+  },
+  handler: withErrorLogging("modules.updateModuleOrdersBulk", async (ctx, args) => {
+    for (let i = 0; i < args.ids.length; i++) {
+      const id = args.ids[i];
+      const patch: Record<string, any> = { order: i };
+      if (args.targetChapterId === null) {
+        patch.chapterId = undefined;
+      } else {
+        patch.chapterId = args.targetChapterId;
+      }
+      await ctx.db.patch(id, patch);
+    }
+  }),
+});
+
 

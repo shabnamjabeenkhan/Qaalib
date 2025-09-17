@@ -146,6 +146,22 @@ export const getVideoBySlug = query({
   }),
 });
 
+// Get a video by id and resolve a temporary URL to the stored file
+export const getVideoById = query({
+  args: { id: v.id("videos") },
+  handler: withErrorLogging("videos.getVideoById", async (ctx, args) => {
+    const video = await ctx.db.get(args.id);
+    if (!video) return null;
+    const asset = await ctx.db
+      .query("video_assets")
+      .withIndex("by_video", (q: any) => q.eq("videoId", args.id))
+      .first();
+    const url = asset ? await ctx.storage.getUrl(asset.storageId) : null;
+    const posterUrl = asset?.posterStorageId ? await ctx.storage.getUrl(asset.posterStorageId) : null;
+    return { video, url, posterUrl };
+  }),
+});
+
 export const updateVideo = mutation({
   args: {
     id: v.id("videos"),

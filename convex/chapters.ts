@@ -122,15 +122,14 @@ export const updateChapter = mutation({
 export const deleteChapter = mutation({
   args: { id: v.id("chapters") },
   handler: withErrorLogging("chapters.deleteChapter", async (ctx, args) => {
-    // First, move all modules in this chapter to orphaned (no chapter)
+    // First, delete all modules in this chapter (cascade delete)
     const modulesInChapter = await ctx.db
       .query("modules")
       .withIndex("by_chapter", (q: any) => q.eq("chapterId", args.id))
       .collect();
 
-    // Remove chapterId from all modules in this chapter
     for (const module of modulesInChapter) {
-      await ctx.db.patch(module._id, { chapterId: undefined });
+      await ctx.db.delete(module._id);
     }
 
     // Then delete the chapter

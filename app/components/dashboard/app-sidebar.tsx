@@ -218,7 +218,7 @@ export function AppSidebar({
                             <SidebarMenuButton
                               asChild
                               size="sm"
-                              className={`flex-1 justify-start transition-colors border
+                              className={`flex-1 justify-start transition-colors border focus:outline-none focus-visible:outline-none ring-0
                                 ${isSelected
                                   ? "bg-primary/10 text-primary border-primary/20"
                                   : isCompleted
@@ -290,7 +290,7 @@ export function AppSidebar({
                       <SidebarMenuButton
                         asChild
                         size="sm"
-                        className={`flex-1 justify-start transition-colors border
+                        className={`flex-1 justify-start transition-colors border focus:outline-none focus-visible:outline-none ring-0
                           ${isSelected
                             ? "bg-primary/10 text-primary border-primary/20"
                             : isCompleted

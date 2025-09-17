@@ -13,10 +13,11 @@ import { Skeleton } from "~/components/ui/skeleton";
 import RichTextEditor from "~/components/admin/RichTextEditor";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/components/ui/dialog";
-import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { DndContext, rectIntersection, closestCenter, PointerSensor, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { DragOverlay, useDndContext } from "@dnd-kit/core";
+
 import { FileUpload } from "~/components/ui/file-upload";
 import { Lock, ChevronDown } from "lucide-react";
 
@@ -222,7 +223,11 @@ function AdminSplitView() {
   const [selectedModuleId, setSelectedModuleId] = useState<string>("");
 
   const videosForModule = useQuery(api.videos.listVideos, selectedModuleId ? ({ moduleId: selectedModuleId } as any) : undefined as any);
-  const selectedVideo = useMemo(() => (videosForModule ?? [])[0], [videosForModule]);
+  const selectedVideo = useMemo(() => {
+    if (!selectedModuleId) return null;
+    const v = (videosForModule ?? [])[0] || null;
+    return v && v.moduleId === selectedModuleId ? v : null;
+  }, [videosForModule, selectedModuleId]);
   const allVideos = useQuery(api.videos.listAll, {} as any) || [];
   const freeByModule = useMemo(() => {
     const s = new Set<string>();
@@ -238,6 +243,7 @@ function AdminSplitView() {
   const generateUploadUrl = useMutation(api.videos.generateUploadUrl);
   const attachAsset = useMutation(api.videos.attachAsset);
   const getVideoBySlug = useQuery as any;
+  const getVideoById = useQuery as any;
   const createModule = useMutation(api.modules.createModule);
   const createChapter = useMutation((api as any).chapters?.createChapter);
   const updateChapter = useMutation((api as any).chapters?.updateChapter);
@@ -248,6 +254,8 @@ function AdminSplitView() {
   const updateResource = useMutation(api.resources.updateResource as any);
   const updateModule = useMutation(api.modules.updateModule);
   const deleteModule = useMutation(api.modules.deleteModule);
+  // Bulk reorder/move
+  const updateModuleOrdersBulk = useMutation((api as any).modules?.updateModuleOrdersBulk);
   const deleteVideo = useMutation(api.videos.deleteVideo);
 
   // Local UI state
@@ -416,6 +424,239 @@ function AdminSplitView() {
     toast.success("PDF uploaded", { position: "bottom-right" });
   }
 
+  // --- DnD state for Chapters & Modules ---
+  type ContainersState = Record<string, string[]>; // key: chapterId | "orphaned"; value: module ids in order
+  const [containers, setContainers] = useState<ContainersState>({});
+  const [containerOrder, setContainerOrder] = useState<string[]>([]); // chapter ids in order + "orphaned" at end
+
+  useEffect(() => {
+    if (!chaptersData) return;
+    const next: ContainersState = {};
+    const order: string[] = [];
+    for (const ch of chaptersData.chapters ?? []) {
+      order.push(ch._id);
+      next[ch._id] = (ch.modules ?? []).map((m: any) => m._id);
+    }
+    order.push("orphaned");
+    next["orphaned"] = (chaptersData.orphanedModules ?? []).map((m: any) => m._id);
+    setContainers(next);
+    setContainerOrder(order);
+  }, [chaptersData]);
+
+  const sensors = useSensors(useSensor(PointerSensor));
+
+  function findContainerIdByItem(itemId: string): string | null {
+    for (const key of Object.keys(containers)) {
+      if ((containers[key] ?? []).includes(itemId)) return key;
+    }
+    return null;
+  }
+
+  async function persistContainer(containerId: string) {
+    const ids = containers[containerId] ?? [];
+    await updateModuleOrdersBulk({
+      ids: ids as any,
+      targetChapterId: containerId === "orphaned" ? null : (containerId as any),
+    } as any);
+  }
+
+  function useContainerDroppable(id: string) {
+    const { setNodeRef, isOver, active } = useDroppable({ id });
+    return { setNodeRef, isOver };
+  }
+
+function DnDModuleItem({ id, title, selected, free, onClick }: { id: string; title: string; selected: boolean; free?: boolean; onClick: (id: string) => void }) {
+    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
+    const style: React.CSSProperties = {
+      transform:
+        transform && typeof transform.y === "number"
+          ? `translate3d(0px, ${transform.y}px, 0)`
+          : undefined,
+      transition,
+    width: "100%",
+    };
+    return (
+      <div
+        ref={setNodeRef}
+      style={style}
+      className={`relative z-0 flex items-center justify-between gap-2 p-2 rounded text-sm cursor-pointer ${selected ? "bg-primary/10 text-primary" : "hover:bg-gray-50"}`}
+        onClick={() => onClick(id)}
+      >
+        <span className="flex-1 inline-flex items-center gap-2">
+          <span>{title}</span>
+          {free ? (
+            <span className="rounded-full bg-green-100 text-green-800 border border-green-200 text-[10px] px-2 py-0.5">Free</span>
+          ) : null}
+        </span>
+        <span className="cursor-grab select-none" {...attributes} {...listeners}>⋮⋮</span>
+      </div>
+    );
+  }
+
+  function ChaptersModulesDnD() {
+    const { active } = useDndContext();
+    const allModulesById = new Map<string, any>();
+    for (const ch of chaptersData?.chapters ?? []) {
+      for (const m of ch.modules ?? []) allModulesById.set(m._id, m);
+    }
+    for (const m of chaptersData?.orphanedModules ?? []) allModulesById.set(m._id, m);
+
+    const handleDragEnd = async (event: DragEndEvent) => {
+      const { active, over } = event;
+      if (!over) return;
+      const activeId = String(active.id);
+      const overId = String(over.id);
+      const sourceContainer = findContainerIdByItem(activeId);
+      let targetContainer: string | null = null;
+      if (Object.prototype.hasOwnProperty.call(containers, overId)) {
+        targetContainer = overId; // dropped over a container
+      } else {
+        targetContainer = findContainerIdByItem(overId);
+      }
+      if (!sourceContainer || !targetContainer) return;
+      if (sourceContainer === targetContainer && activeId === overId) return;
+
+      const prev = { ...containers } as ContainersState;
+      const next = { ...containers } as ContainersState;
+      const sourceItems = next[sourceContainer].slice();
+      const targetItems = sourceContainer === targetContainer ? sourceItems : (next[targetContainer].slice());
+
+      const fromIndex = sourceItems.indexOf(activeId);
+      let toIndex: number;
+      if (Object.prototype.hasOwnProperty.call(containers, overId)) {
+        toIndex = targetItems.length; // drop at end when over container
+      } else {
+        toIndex = targetItems.indexOf(overId);
+        if (toIndex < 0) toIndex = targetItems.length;
+      }
+
+      // Remove from source
+      sourceItems.splice(fromIndex, 1);
+      if (sourceContainer === targetContainer) {
+        // Reorder within same container
+        // When dragging down, after removal the target index shifts by -1
+        const adjust = toIndex > fromIndex ? -1 : 0;
+        const insertIndex = Math.max(0, Math.min(sourceItems.length, toIndex + adjust));
+        sourceItems.splice(insertIndex, 0, activeId);
+        next[sourceContainer] = sourceItems;
+        setContainers(next);
+        await persistContainer(sourceContainer);
+        toast.success("Module reordered", {
+          position: "bottom-right",
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              setContainers(prev);
+              await persistContainer(sourceContainer);
+            },
+          },
+        });
+      } else {
+        // Move across containers
+        next[sourceContainer] = sourceItems;
+        targetItems.splice(toIndex, 0, activeId);
+        next[targetContainer] = targetItems;
+        setContainers(next);
+        await Promise.all([persistContainer(sourceContainer), persistContainer(targetContainer as string)]);
+        toast.success("Module moved", {
+          position: "bottom-right",
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              setContainers(prev);
+              await Promise.all([persistContainer(sourceContainer), persistContainer(targetContainer as string)]);
+            },
+          },
+        });
+      }
+    };
+
+    return (
+      <DndContext sensors={sensors} collisionDetection={rectIntersection} onDragEnd={handleDragEnd}>
+        <div className="space-y-4 max-h-96 overflow-auto">
+          {(chaptersData?.chapters ?? []).map((chapter: any) => {
+            const contId = chapter._id as string;
+            const { setNodeRef, isOver } = useContainerDroppable(contId);
+            const items = containers[contId] ?? [];
+            return (
+              <div key={contId} ref={setNodeRef} className={`border rounded p-3 space-y-2 ${isOver ? "ring-1 ring-primary/40" : ""}`}>
+                <div
+                  className={`flex items-center justify-between cursor-pointer ${selectedChapterId === contId ? "bg-blue-50 text-blue-800 -mx-3 -mt-3 px-3 pt-3" : ""}`}
+                  onClick={() => setSelectedChapterId(contId)}
+                >
+                  <span className="font-medium text-sm">{chapter.title}</span>
+                  <span className="text-xs text-muted-foreground">{items.length} modules</span>
+                </div>
+                <div className="flex items-center gap-2 ml-4">
+                  <DeleteChapterButton chapterId={contId} onDeleted={() => toast.success("Chapter deleted", { position: "bottom-right" })} />
+                </div>
+                <SortableContext items={items} strategy={verticalListSortingStrategy}>
+                  <div className={`ml-4 space-y-1 rounded min-h-10`}>
+                    {items.map((id) => {
+                      const m = allModulesById.get(id)!;
+                      return (
+                        <DnDModuleItem
+                          key={id}
+                          id={id}
+                          title={m.title}
+                          selected={selectedModuleId === id}
+                          free={freeByModule.has(id)}
+                          onClick={(mid) => { setSelectedChapterId(contId); setSelectedModuleId(mid); }}
+                        />
+                      );
+                    })}
+                    {items.length === 0 ? (
+                      <div className="ml-0 text-xs text-muted-foreground">Drop modules here</div>
+                    ) : null}
+                  </div>
+                </SortableContext>
+              </div>
+            );
+          })}
+
+          {/* Orphaned */}
+          {(() => {
+            const contId = "orphaned";
+            const { setNodeRef, isOver } = useContainerDroppable(contId);
+            const items = containers[contId] ?? [];
+            return (
+          <div ref={setNodeRef} className={`border border-dashed rounded p-3 space-y-2 ${isOver ? "ring-1 ring-primary/40" : ""}`}>
+            <div className="text-sm font-medium text-muted-foreground">Modules without Chapter</div>
+                <SortableContext items={items} strategy={verticalListSortingStrategy}>
+                  <div className={`space-y-1 rounded min-h-10`}>
+                    {items.map((id) => {
+                      const m = allModulesById.get(id)!;
+                      return (
+                        <DnDModuleItem
+                          key={id}
+                          id={id}
+                          title={m.title}
+                          selected={selectedModuleId === id}
+                          free={freeByModule.has(id)}
+                          onClick={(mid) => { setSelectedChapterId(""); setSelectedModuleId(mid); }}
+                        />
+                      );
+                    })}
+                    {items.length === 0 ? (
+                      <div className="text-xs text-muted-foreground">Drop modules here</div>
+                    ) : null}
+                  </div>
+                </SortableContext>
+          </div>
+            );
+          })()}
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {active ? (
+            <div className="pointer-events-none shadow-xl shadow-black/20 ring-1 ring-black/10 rounded bg-background px-2 py-2 text-sm z-[9999]">
+              <span className="opacity-80">Moving…</span>
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1400px] p-4 flex flex-col lg:flex-row gap-6">
       {/* Left column (sticky) */}
@@ -437,63 +678,7 @@ function AdminSplitView() {
             {chaptersData === undefined ? (
               <Skeleton className="h-48 w-full" />
             ) : (
-              <div className="space-y-4 max-h-96 overflow-auto">
-                {/* Render chapters with their modules */}
-                {(chaptersData?.chapters ?? []).map((chapter: any) => (
-                  <div key={chapter._id} className="border rounded p-3 space-y-2">
-                    <div
-                      className={`flex items-center justify-between cursor-pointer
-                        ${selectedChapterId === chapter._id ? "bg-blue-50 text-blue-800 -mx-3 -mt-3 px-3 pt-3" : ""}
-                      `}
-                      onClick={() => setSelectedChapterId(chapter._id)}
-                    >
-                      <span className="font-medium text-sm">{chapter.title}</span>
-                      <span className="text-xs text-muted-foreground">{chapter.modules?.length || 0} modules</span>
-                    </div>
-
-                    {/* Chapter modules */}
-                    <div className="ml-4 space-y-1">
-                      {(chapter.modules ?? []).map((m: any) => (
-                        <div
-                          key={m._id}
-                          className={`flex items-center justify-between gap-2 p-2 rounded text-sm cursor-pointer
-                            ${selectedModuleId === m._id ? "bg-primary/10 text-primary" : "hover:bg-gray-50"}
-                          `}
-                          onClick={() => setSelectedModuleId(m._id)}
-                        >
-                          <span className="flex-1">{m.title}</span>
-                          {freeByModule.has(m._id) && (
-                            <span className="rounded-full bg-green-100 text-green-800 border border-green-200 text-[10px] px-2 py-0.5">Free</span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-
-                {/* Orphaned modules */}
-                {(chaptersData?.orphanedModules ?? []).length > 0 && (
-                  <div className="border border-dashed rounded p-3 space-y-2">
-                    <div className="text-sm font-medium text-muted-foreground">Modules without Chapter</div>
-                    <div className="space-y-1">
-                      {(chaptersData.orphanedModules ?? []).map((m: any) => (
-                        <div
-                          key={m._id}
-                          className={`flex items-center justify-between gap-2 p-2 rounded text-sm cursor-pointer
-                            ${selectedModuleId === m._id ? "bg-primary/10 text-primary" : "hover:bg-gray-50"}
-                          `}
-                          onClick={() => setSelectedModuleId(m._id)}
-                        >
-                          <span className="flex-1">{m.title}</span>
-                          {freeByModule.has(m._id) && (
-                            <span className="rounded-full bg-green-100 text-green-800 border border-green-200 text-[10px] px-2 py-0.5">Free</span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <ChaptersModulesDnD />
             )}
 
             {/* Create chapter */}
@@ -804,9 +989,41 @@ function AdminSplitView() {
   );
 }
 
+function DeleteChapterButton({ chapterId, onDeleted }: { chapterId: string; onDeleted: () => void }) {
+  const deleteChapter = useMutation((api as any).chapters?.deleteChapter);
+  const [open, setOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  return (
+    <>
+      <button className="text-xs underline text-red-600" onClick={() => setOpen(true)}>Delete chapter</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Chapter</DialogTitle>
+            <DialogDescription>This will permanently delete the chapter and all of its modules. This action cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <button className="border rounded px-3 py-2" onClick={() => setOpen(false)}>Cancel</button>
+            <button className="border rounded px-3 py-2 bg-red-600 text-white disabled:opacity-60" disabled={isDeleting} onClick={async () => {
+              setIsDeleting(true);
+              try {
+                await deleteChapter({ id: chapterId } as any);
+                setOpen(false);
+                onDeleted();
+              } finally {
+                setIsDeleting(false);
+              }
+            }}>{isDeleting ? <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" /> Deleting…</span> : "Delete"}</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function VideoPreview({ selectedVideo }: { selectedVideo: any }) {
   const data = useQuery(api.videos.getVideoBySlug, selectedVideo?.slug ? ({ slug: selectedVideo.slug } as any) : undefined as any);
-  const isLoadingVideo = selectedVideo?.slug ? data === undefined : false;
+  const isLoadingVideo = selectedVideo?._id ? data === undefined : false;
   return (
     <Card className="overflow-hidden">
       <CardHeader className="pb-2"><CardTitle className="text-base">Video Preview</CardTitle></CardHeader>
