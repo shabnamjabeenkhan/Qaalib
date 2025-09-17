@@ -356,15 +356,15 @@ function ForumContent() {
 
       <Tabs value={sortBy} onValueChange={(value) => setSortBy(value as any)}>
         <TabsList>
-          <TabsTrigger value="newest" className="flex items-center gap-2">
+          <TabsTrigger value="newest" className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-0 focus-visible:border-transparent focus-visible:ring-transparent">
             <Clock className="h-4 w-4" />
             Newest
           </TabsTrigger>
-          <TabsTrigger value="trending" className="flex items-center gap-2">
+          <TabsTrigger value="trending" className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-0 focus-visible:border-transparent focus-visible:ring-transparent">
             <TrendingUp className="h-4 w-4" />
             Trending
           </TabsTrigger>
-          <TabsTrigger value="activity" className="flex items-center gap-2">
+          <TabsTrigger value="activity" className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-0 focus-visible:border-transparent focus-visible:ring-transparent">
             <MessageSquare className="h-4 w-4" />
             Recent Activity
           </TabsTrigger>

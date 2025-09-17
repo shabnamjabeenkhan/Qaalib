@@ -93,6 +93,18 @@ export function AppSidebar({
       [chapterId]: !prev[chapterId]
     }));
   };
+
+  // Ensure the chapter containing the selected module is expanded
+  useEffect(() => {
+    const selectedSlug = new URLSearchParams(location.search).get("module");
+    if (!selectedSlug || !chaptersData) return;
+    const containing = (chaptersData.chapters || []).find((ch: any) =>
+      (ch.modules || []).some((m: any) => m.slug === selectedSlug)
+    );
+    if (containing && !expandedChapters[containing._id]) {
+      setExpandedChapters((prev) => ({ ...prev, [containing._id]: true }));
+    }
+  }, [location.search, chaptersData, expandedChapters]);
   return (
     <Sidebar collapsible="offcanvas" variant={variant}>
       <SidebarHeader>
@@ -156,8 +168,9 @@ export function AppSidebar({
 
           {/* Render chapters with their modules */}
           {(chaptersData?.chapters ?? []).map((chapter: any) => {
-            const isExpanded = expandedChapters[chapter._id];
             const selectedSlug = new URLSearchParams(location.search).get("module");
+            const chapterHasSelectedModule = (chapter.modules ?? []).some((m: any) => m.slug === selectedSlug);
+            const isExpanded = expandedChapters[chapter._id] || chapterHasSelectedModule;
 
             return (
               <SidebarMenuItem key={chapter._id}>

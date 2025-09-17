@@ -44,13 +44,7 @@ export default function AdminStandalone(_: Route.ComponentProps) {
   if (!isLoaded) return null;
 
   if (!isAdmin) {
-    // Non-admins are redirected to dashboard without flashing restricted UI
-    // Render nothing while navigating
-    if (typeof window !== "undefined") {
-      // Avoid scheduling multiple navigations
-      queueMicrotask(() => navigate("/dashboard", { replace: true }));
-    }
-    return null;
+    return <AccessRestricted />;
   }
 
   return (
@@ -203,13 +197,27 @@ function Header({ user }: { user: any }) {
 }
 
 function AccessRestricted() {
+  const navigate = useNavigate();
+  const canGoBack = typeof window !== "undefined" && ((window.history?.state as any)?.idx ?? 0) > 0;
   return (
     <div className="min-h-dvh grid place-items-center p-6">
       <Card className="max-w-md w-full">
-        <CardHeader><CardTitle>Access restricted</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="inline-flex items-center gap-2">
+            <Lock className="h-4 w-4" /> Access restricted
+          </CardTitle>
+        </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground mb-4">You don't have permission to view this page.</p>
-          <Link className="inline-flex items-center rounded border px-3 py-2 text-sm" to="/">Go back home</Link>
+          <div className="flex items-center gap-2">
+            <button
+              className="inline-flex items-center rounded border px-3 py-2 text-sm"
+              onClick={() => (canGoBack ? navigate(-1) : navigate("/"))}
+            >
+              Go back
+            </button>
+            <Link className="inline-flex items-center rounded border px-3 py-2 text-sm" to="/">Home</Link>
+          </div>
         </CardContent>
       </Card>
     </div>
