@@ -1,4 +1,19 @@
-[] Zak can be a Co-Founder of this platform (on his LinkedIn)
+Main Todos:
+
+- Zak's dad: record 1–2 min video showing lesson style (whiteboard + bilingual)
+- Zak's dad: collect real student testimonials (with permission) for landing page
+- Zak's dad: review and confirm landing page translations; provide corrections
+- Zak's dad: provide tutor photo/classroom image for About section
+- Zak's dad: verify FAQ accuracy; send updates for edits
+
+- Zak: review design system (colors/fonts) and propose changes if needed
+- Zak: propose improved dashboard layout for chapters → modules hierarchy
+
+- Dev: Improve Design of the landing page + import key info from qaalibacademy.com
+- Dev: Implement per‑module quizzes (admin‑authored MCQs) and gate completion on pass
+- Dev: Add modules and chapters based on what Zak was able to get from his Dad. (Ask Obaid for details)
+- Dev: Implement SMS notifications end‑to‑end (Convex actions + Twilio send/limits); verify working
+
 
 Design components we need:
 
