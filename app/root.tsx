@@ -175,7 +175,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
     <ClerkProvider
       loaderData={loaderData}
       signUpFallbackRedirectUrl="/post-signup"
-      signInFallbackRedirectUrl="/"
+      signInFallbackRedirectUrl="/post-signup"
       appearance={{ baseTheme: dark }}
     >
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
@@ -197,8 +197,8 @@ export default function App({ loaderData }: Route.ComponentProps) {
     return (
       <ClerkProvider
         loaderData={loaderData}
-        signUpFallbackRedirectUrl="/post-signup"
-        signInFallbackRedirectUrl="/"
+      signUpFallbackRedirectUrl="/post-signup"
+      signInFallbackRedirectUrl="/post-signup"
         appearance={{ baseTheme: dark }}
       >
         <div className="relative min-h-screen">
