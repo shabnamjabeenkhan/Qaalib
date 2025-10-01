@@ -96,15 +96,38 @@ export function AppSidebar({
 
   // Ensure the chapter containing the selected module is expanded
   useEffect(() => {
-    const selectedSlug = new URLSearchParams(location.search).get("module");
-    if (!selectedSlug || !chaptersData) return;
+    const currentSelectedSlug = new URLSearchParams(location.search).get("module");
+    if (!currentSelectedSlug || !chaptersData) return;
     const containing = (chaptersData.chapters || []).find((ch: any) =>
-      (ch.modules || []).some((m: any) => m.slug === selectedSlug)
+      (ch.modules || []).some((m: any) => {
+        if (!currentSelectedSlug || !m.slug) return false;
+        return currentSelectedSlug.trim() === m.slug.trim();
+      })
     );
     if (containing && !expandedChapters[containing._id]) {
       setExpandedChapters((prev) => ({ ...prev, [containing._id]: true }));
     }
   }, [location.search, chaptersData, expandedChapters]);
+
+  // Define selectedSlug once at the component level to avoid confusion
+  const selectedSlug = new URLSearchParams(location.search).get("module");
+
+
+  // Debug the actual URL and selection
+  console.log(`🎯 Current URL selectedSlug: "${selectedSlug}"`);
+
+  // Simple exact string matching - no normalization to avoid bugs
+  const isModuleSelected = (moduleSlug: string) => {
+    const result = selectedSlug === moduleSlug;
+
+    // Debug every module selection for debugging
+    if (moduleSlug === "module-3" || moduleSlug === "module-43") {
+      console.log(`🔍 Module ${moduleSlug}: selectedSlug="${selectedSlug}" === moduleSlug="${moduleSlug}" = ${result}`);
+    }
+
+    return result;
+  };
+
   return (
     <Sidebar collapsible="offcanvas" variant={variant}>
       <SidebarHeader>
@@ -168,8 +191,7 @@ export function AppSidebar({
 
           {/* Render chapters with their modules */}
           {(chaptersData?.chapters ?? []).map((chapter: any) => {
-            const selectedSlug = new URLSearchParams(location.search).get("module");
-            const chapterHasSelectedModule = (chapter.modules ?? []).some((m: any) => m.slug === selectedSlug);
+            const chapterHasSelectedModule = (chapter.modules ?? []).some((m: any) => isModuleSelected(m.slug));
             const isExpanded = expandedChapters[chapter._id] || chapterHasSelectedModule;
 
             return (
@@ -201,13 +223,18 @@ export function AppSidebar({
                           optimisticCompleted[m._id] !== undefined
                             ? optimisticCompleted[m._id]
                             : serverCompleted;
-                        const isSelected = selectedSlug === m.slug;
+                        const isSelected = isModuleSelected(m.slug);
+
+                        // Debug completion and selection status
+                        if (m.title === "Module 3" || m.title === "Module 43") {
+                          console.log(`📊 ${m.title}: isSelected=${isSelected}, isCompleted=${isCompleted}, serverCompleted=${serverCompleted}`);
+                        }
                         const isPending = !!pendingIds[m._id];
                         const isFreePreview = !!freeByModule.get(m._id);
                         const isLocked = !isAdmin && !hasActiveSubscription && !isFreePreview;
 
                         return (
-                          <div key={m._id} className="flex items-center gap-2 rounded-lg px-3 py-2 transition-all">
+                          <div key={`chapter-module-${m._id}`} className="flex items-center gap-2 rounded-lg px-3 py-2 transition-all">
                             <input
                               type="checkbox"
                               checked={isCompleted}
@@ -231,17 +258,17 @@ export function AppSidebar({
                             <SidebarMenuButton
                               asChild
                               size="sm"
-                              className={`flex-1 justify-start transition-colors border focus:outline-none focus-visible:outline-none ring-0
+                              data-module-id={m._id}
+                              data-module-slug={m.slug}
+                              className={`flex-1 justify-start transition-colors border focus:outline-none focus-visible:outline-none ring-0 hover:bg-sidebar-accent border-muted-foreground/30 border-dashed
                                 ${isSelected
-                                  ? "bg-primary/10 text-primary border-primary/20"
-                                  : isCompleted
-                                    ? "bg-green-50 text-green-800 border-green-200"
-                                    : isLocked
-                                      ? "border-muted-foreground/30 border-dashed text-muted-foreground/90"
-                                      : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
+                                  ? "bg-sidebar-accent"
+                                  : isLocked
+                                    ? "text-muted-foreground/90"
+                                    : ""}
                               `}
                             >
-                              <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport" aria-current={isSelected ? "page" : undefined}>
+                              <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport">
                                 <span className="inline-flex items-center gap-2 text-sm">
                                   {!isAdmin && isLocked && <IconLock size={14} />}
                                   {m.title}
@@ -271,14 +298,13 @@ export function AppSidebar({
                   optimisticCompleted[m._id] !== undefined
                     ? optimisticCompleted[m._id]
                     : serverCompleted;
-                const selectedSlug = new URLSearchParams(location.search).get("module");
-                const isSelected = selectedSlug === m.slug;
+                const isSelected = isModuleSelected(m.slug);
                 const isPending = !!pendingIds[m._id];
                 const isFreePreview = !!freeByModule.get(m._id);
                 const isLocked = !isAdmin && !hasActiveSubscription && !isFreePreview;
 
                 return (
-                  <SidebarMenuItem key={m._id}>
+                  <SidebarMenuItem key={`orphaned-module-${m._id}`}>
                     <div className="flex items-center gap-2 rounded-lg px-3 py-2 transition-all">
                       <input
                         type="checkbox"
@@ -303,17 +329,17 @@ export function AppSidebar({
                       <SidebarMenuButton
                         asChild
                         size="sm"
-                        className={`flex-1 justify-start transition-colors border focus:outline-none focus-visible:outline-none ring-0
+                        data-module-id={m._id}
+                        data-module-slug={m.slug}
+                        className={`flex-1 justify-start transition-colors border focus:outline-none focus-visible:outline-none ring-0 hover:bg-sidebar-accent border-muted-foreground/30 border-dashed
                           ${isSelected
-                            ? "bg-primary/10 text-primary border-primary/20"
-                            : isCompleted
-                              ? "bg-green-50 text-green-800 border-green-200"
-                              : isLocked
-                                ? "border-muted-foreground/30 border-dashed text-muted-foreground/90"
-                                : "hover:bg-sidebar-accent border-muted-foreground/30 border-dashed"}
+                            ? "bg-sidebar-accent"
+                            : isLocked
+                              ? "text-muted-foreground/90"
+                              : ""}
                         `}
                       >
-                        <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport" aria-current={isSelected ? "page" : undefined}>
+                        <Link to={`/dashboard?module=${encodeURIComponent(m.slug)}`} prefetch="viewport">
                           <span className="inline-flex items-center gap-2 text-sm">
                             {!isAdmin && isLocked && <IconLock size={14} />}
                             {m.title}

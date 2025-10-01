@@ -97,7 +97,7 @@ const getEnvVar = (key: string): string | undefined => {
 export const config: AppConfig = {
   features: {
     auth: true,        // Enable/disable Clerk authentication
-    payments: true,    // Enable/disable Polar.sh payments
+    payments: false,   // Enable/disable Polar.sh payments
     convex: true,      // Enable/disable Convex backend
     email: false,      // Enable/disable Resend email
     monitoring: false,  // Enable/disable error reporting and monitoring
@@ -109,7 +109,7 @@ export const config: AppConfig = {
       secretKey: getEnvVar('CLERK_SECRET_KEY'),
     },
     polar: {
-      enabled: true,
+      enabled: false,
       accessToken: getEnvVar('POLAR_ACCESS_TOKEN'),
       organizationId: getEnvVar('POLAR_ORGANIZATION_ID'),
       webhookSecret: getEnvVar('POLAR_WEBHOOK_SECRET'),
@@ -142,7 +142,7 @@ export const config: AppConfig = {
     },
   },
   ui: {
-    showPricing: true,    // Show pricing page and components
+    showPricing: false,   // Show pricing page and components
     showDashboard: true,  // Show dashboard routes
     showChat: true,       // Show AI chat functionality
     showAuth: true,       // Show sign-in/sign-up routes

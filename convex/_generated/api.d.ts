@@ -15,6 +15,7 @@ import type * as logging from "../logging.js";
 import type * as modules from "../modules.js";
 import type * as profiles from "../profiles.js";
 import type * as progress from "../progress.js";
+import type * as quizzes from "../quizzes.js";
 import type * as resources from "../resources.js";
 import type * as sendEmails from "../sendEmails.js";
 import type * as subscriptions from "../subscriptions.js";
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   modules: typeof modules;
   profiles: typeof profiles;
   progress: typeof progress;
+  quizzes: typeof quizzes;
   resources: typeof resources;
   sendEmails: typeof sendEmails;
   subscriptions: typeof subscriptions;

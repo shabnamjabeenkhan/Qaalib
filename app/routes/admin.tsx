@@ -11,6 +11,7 @@ import { api } from "../../convex/_generated/api";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
 import RichTextEditor from "~/components/admin/RichTextEditor";
+import QuizManager from "~/components/admin/QuizManager";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { DndContext, rectIntersection, closestCenter, PointerSensor, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
@@ -827,6 +828,20 @@ function DnDModuleItem({ id, title, selected, free, onClick }: { id: string; tit
               heightClass="min-h-48"
             />
             {saving && <div className="text-xs text-muted-foreground mt-2">Saving…</div>}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Quiz</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {selectedModuleId && (
+              <QuizManager
+                moduleId={selectedModuleId as any}
+                moduleTitle={selectedModule?.title || "Unknown Module"}
+              />
+            )}
           </CardContent>
         </Card>
 

@@ -7,14 +7,17 @@ import { useAction, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useMemo, useState, useEffect } from "react";
 import { useQuery } from "convex/react";
+import { useSearchParams } from "react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useAuth } from "@clerk/react-router";
 import RichTextEditor from "~/components/admin/RichTextEditor";
+import QuizComponent from "~/components/dashboard/QuizComponent";
 import { BorderTrail } from "~/components/ui/border-trail";
 import { useI18n } from "~/lib/i18n";
 import { Button } from "~/components/ui/button";
 import { Loader2, Lock } from "lucide-react";
+import { toast } from "sonner";
 
 export default function Page() {
   const { t } = useI18n();
@@ -27,8 +30,8 @@ export default function Page() {
     .filter(Boolean);
   const isAdmin = !!user?.primaryEmailAddress?.emailAddress && adminEmails.includes(user.primaryEmailAddress.emailAddress.toLowerCase());
 
-  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : "");
-  const selectedModuleSlug = params.get('module') || undefined;
+  const [searchParams] = useSearchParams();
+  const selectedModuleSlug = searchParams.get('module') || undefined;
   const showModuleView = !!selectedModuleSlug;
 
   return (
@@ -266,9 +269,9 @@ function AdminInlineUploader() {
 }
 function MainLearningPanel() {
   const { t } = useI18n();
-  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : "");
-  const requestedVideoSlug = params.get('video') || undefined;
-  const moduleSlug = params.get('module') || undefined;
+  const [searchParams] = useSearchParams();
+  const requestedVideoSlug = searchParams.get('video') || undefined;
+  const moduleSlug = searchParams.get('module') || undefined;
 
   const modules = useQuery(api.modules.listModules, {} as any);
   const selectedModule = useMemo(() => modules?.find((m: any) => m.slug === moduleSlug), [modules, moduleSlug]);
@@ -392,7 +395,13 @@ function MainLearningPanel() {
                     setPendingIds((prev) => ({ ...prev, [selectedModule._id]: true }));
                     try {
                       await toggleProgress({ moduleId: selectedModule._id } as any);
-                    } catch (e) {
+                    } catch (e: any) {
+                      // Handle quiz requirement errors
+                      if (e.message?.includes("Quiz") || e.message?.includes("quiz")) {
+                        toast.error(e.message);
+                      } else {
+                        toast.error("Failed to update progress");
+                      }
                       setOptimisticCompleted((prev) => ({ ...prev, [selectedModule._id]: !next }));
                     } finally {
                       setPendingIds((prev) => ({ ...prev, [selectedModule._id]: false }));
@@ -501,6 +510,20 @@ function MainLearningPanel() {
             )}
           </CardContent>
         </Card>
+
+        {/* Quiz Component */}
+        {selectedModule && (
+          <QuizComponent
+            moduleId={selectedModule._id as any}
+            onQuizPassed={() => {
+              // Progress will auto-refresh due to Convex reactivity
+              // Show success message to encourage module completion
+              toast.success("Quiz passed! You can now mark this module as completed.", {
+                duration: 5000,
+              });
+            }}
+          />
+        )}
 
         {/* Notes on a separate full-width row with larger editor */}
         <Card>

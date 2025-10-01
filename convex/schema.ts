@@ -293,4 +293,52 @@ export default defineSchema({
     .index("by_item", ["itemType", "itemId"])
     .index("by_moderator", ["moderatorId"])
     .index("by_action", ["action"]),
+
+  // Quiz tables for per-module quizzes
+  quizzes: defineTable({
+    moduleId: v.id("modules"),
+    title: v.string(),
+    description: v.optional(v.string()),
+    passingScore: v.number(), // percentage required to pass (e.g., 70)
+    timeLimitMinutes: v.optional(v.number()), // optional time limit
+    isActive: v.optional(v.boolean()), // enable/disable quiz
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+  .index("by_module", ["moduleId"]),
+
+  quiz_questions: defineTable({
+    quizId: v.id("quizzes"),
+    question: v.string(), // HTML content for rich text
+    order: v.number(),
+    createdAt: v.optional(v.number()),
+  })
+  .index("by_quiz", ["quizId"]),
+
+  quiz_answers: defineTable({
+    questionId: v.id("quiz_questions"),
+    answer: v.string(), // HTML content
+    isCorrect: v.boolean(),
+    order: v.number(),
+    createdAt: v.optional(v.number()),
+  })
+  .index("by_question", ["questionId"]),
+
+  quiz_attempts: defineTable({
+    userId: v.string(),
+    quizId: v.id("quizzes"),
+    startedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    score: v.optional(v.number()), // percentage
+    passed: v.optional(v.boolean()),
+    timeSpentMinutes: v.optional(v.number()),
+    answers: v.optional(v.array(v.object({
+      questionId: v.id("quiz_questions"),
+      selectedAnswerId: v.id("quiz_answers"),
+      isCorrect: v.boolean(),
+    }))),
+  })
+  .index("by_user_quiz", ["userId", "quizId"])
+  .index("by_user", ["userId"])
+  .index("by_quiz", ["quizId"]),
 });

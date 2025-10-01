@@ -31,6 +31,39 @@ export const toggleComplete = mutation({
     if (!identity) throw new Error("Not authenticated");
     const userId = identity.subject;
 
+    // Check if module has any quiz (active or inactive)
+    const quiz = await ctx.db
+      .query("quizzes")
+      .withIndex("by_module", (q: any) => q.eq("moduleId", args.moduleId))
+      .first();
+
+    if (!quiz) {
+      throw new Error("This module requires a quiz to be completed. Please contact your instructor to add a quiz for this module.");
+    }
+
+    // Check if quiz is active
+    if (!quiz.isActive) {
+      throw new Error(`The quiz "${quiz.title}" for this module is currently disabled. Please contact your instructor.`);
+    }
+
+    // Check for passing quiz attempt
+    const passingAttempt = await ctx.db
+      .query("quiz_attempts")
+      .withIndex("by_user_quiz", (q: any) =>
+        q.eq("userId", userId).eq("quizId", quiz._id)
+      )
+      .filter((q: any) =>
+        q.and(
+          q.neq(q.field("completedAt"), null),
+          q.eq(q.field("passed"), true)
+        )
+      )
+      .first();
+
+    if (!passingAttempt) {
+      throw new Error(`Quiz "${quiz.title}" must be passed before completing this module. Please complete the quiz first.`);
+    }
+
     const existing = await ctx.db
       .query("user_module_progress")
       .withIndex("by_user_module", (q: any) => q.eq("userId", userId).eq("moduleId", args.moduleId))
@@ -537,6 +570,66 @@ export const adminDailyCompletions = query({
       prevCompleted = todayCompleted;
     }
     return series;
+  }),
+});
+
+// Check if a user can complete a module (quiz validation)
+export const canCompleteModule = query({
+  args: { moduleId: v.id("modules") },
+  handler: withErrorLogging("progress.canCompleteModule", async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return { canComplete: false, reason: "Not authenticated" };
+    const userId = identity.subject;
+
+    // Check if module has any quiz (active or inactive)
+    const quiz = await ctx.db
+      .query("quizzes")
+      .withIndex("by_module", (q: any) => q.eq("moduleId", args.moduleId))
+      .first();
+
+    if (!quiz) {
+      return {
+        canComplete: false,
+        reason: "This module requires a quiz to be completed. Please contact your instructor to add a quiz for this module."
+      };
+    }
+
+    // Check if quiz is active
+    if (!quiz.isActive) {
+      return {
+        canComplete: false,
+        reason: `The quiz "${quiz.title}" for this module is currently disabled. Please contact your instructor.`
+      };
+    }
+
+    // Check for passing quiz attempt
+    const passingAttempt = await ctx.db
+      .query("quiz_attempts")
+      .withIndex("by_user_quiz", (q: any) =>
+        q.eq("userId", userId).eq("quizId", quiz._id)
+      )
+      .filter((q: any) =>
+        q.and(
+          q.neq(q.field("completedAt"), null),
+          q.eq(q.field("passed"), true)
+        )
+      )
+      .first();
+
+    if (!passingAttempt) {
+      return {
+        canComplete: false,
+        reason: `Quiz "${quiz.title}" must be passed before completing this module`,
+        quiz: {
+          _id: quiz._id,
+          title: quiz.title,
+          description: quiz.description,
+          passingScore: quiz.passingScore,
+        }
+      };
+    }
+
+    return { canComplete: true, reason: null };
   }),
 });
 

@@ -66,21 +66,11 @@ export default function Onboarding() {
 
   // Short-circuit render to avoid flashing the form while we determine the redirect
   if (!isSignedIn) {
-    return (
-      <>
-        <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
-        <Navigate to="/sign-in" replace />
-      </>
-    );
+    return <Navigate to="/sign-in" replace />;
   }
 
   if (isAdmin) {
-    return (
-      <>
-        <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
-        <Navigate to="/admin" replace />
-      </>
-    );
+    return <Navigate to="/admin" replace />;
   }
 
   if (profile === undefined) {
@@ -89,12 +79,7 @@ export default function Onboarding() {
   }
 
   if (profile && (profile.onboardingComplete || profile.pathway)) {
-    return (
-      <>
-        <div className="min-h-screen grid place-items-center"><NavigationLoader /></div>
-        <Navigate to="/dashboard" replace />
-      </>
-    );
+    return <Navigate to="/dashboard" replace />;
   }
 
   const onNext = async () => {
