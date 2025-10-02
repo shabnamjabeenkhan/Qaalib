@@ -91,6 +91,21 @@ export const addQuestion = mutation({
     const quiz = await ctx.db.get(args.quizId);
     if (!quiz) throw new Error("Quiz not found");
 
+    // Validate question answers
+    if (args.answers.length < 2) {
+      throw new Error("Each question must have at least 2 answer options");
+    }
+
+    const hasCorrectAnswer = args.answers.some(a => a.isCorrect);
+    if (!hasCorrectAnswer) {
+      throw new Error("At least one answer must be marked as correct");
+    }
+
+    const validAnswers = args.answers.filter(a => a.answer.trim());
+    if (validAnswers.length !== args.answers.length) {
+      throw new Error("All answer options must have text content");
+    }
+
     // Get current question count for ordering
     const questionCount = await ctx.db
       .query("quiz_questions")
@@ -139,6 +154,21 @@ export const updateQuestion = mutation({
     }
 
     if (updates.answers) {
+      // Validate updated answers
+      if (updates.answers.length < 2) {
+        throw new Error("Each question must have at least 2 answer options");
+      }
+
+      const hasCorrectAnswer = updates.answers.some(a => a.isCorrect);
+      if (!hasCorrectAnswer) {
+        throw new Error("At least one answer must be marked as correct");
+      }
+
+      const validAnswers = updates.answers.filter(a => a.answer.trim());
+      if (validAnswers.length !== updates.answers.length) {
+        throw new Error("All answer options must have text content");
+      }
+
       // Delete existing answers
       const existingAnswers = await ctx.db
         .query("quiz_answers")
@@ -188,6 +218,11 @@ export const startQuizAttempt = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
 
+    // Validate quiz exists and is active
+    const quiz = await ctx.db.get(args.quizId);
+    if (!quiz) throw new Error("Quiz not found");
+    if (!quiz.isActive) throw new Error("This quiz is no longer available");
+
     // Allow retakes - remove the completed attempt check
     // Users can retake quizzes as many times as they want
 
@@ -229,6 +264,10 @@ export const submitAnswer = mutation({
     if (!attempt || attempt.userId !== identity.subject || attempt.completedAt) {
       throw new Error("Invalid attempt");
     }
+
+    // Validate quiz exists (allow answer submission for existing attempts even if quiz becomes inactive)
+    const quiz = await ctx.db.get(attempt.quizId);
+    if (!quiz) throw new Error("Quiz not found");
 
     const answer = await ctx.db.get(args.answerId);
     if (!answer) throw new Error("Answer not found");
@@ -278,6 +317,7 @@ export const completeQuizAttempt = mutation({
 
     const quiz = await ctx.db.get(attempt.quizId);
     if (!quiz) throw new Error("Quiz not found");
+    // Allow completion of existing attempts even if quiz becomes inactive
 
     const questions = await ctx.db
       .query("quiz_questions")

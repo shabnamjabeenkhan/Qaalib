@@ -286,6 +286,8 @@ function QuestionForm({ onSubmit }: { onSubmit: (data: FormData) => void }) {
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const hasCorrectAnswer = answers.some(a => a.isCorrect);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -350,7 +352,12 @@ function QuestionForm({ onSubmit }: { onSubmit: (data: FormData) => void }) {
 
       <div>
         <div className="flex items-center justify-between">
-          <Label>Answers</Label>
+          <div>
+            <Label>Answers</Label>
+            <p className={`text-xs mt-1 ${hasCorrectAnswer ? 'text-green-600' : 'text-amber-600'}`}>
+              {hasCorrectAnswer ? '✓ At least one correct answer selected' : '⚠ Mark at least one answer as correct'}
+            </p>
+          </div>
           <Button
             type="button"
             size="sm"
@@ -563,7 +570,12 @@ function QuestionEditDialog({ questionId, onClose }: {
 
             <div>
               <div className="flex items-center justify-between">
-                <Label>Answers</Label>
+                <div>
+                  <Label>Answers</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Mark at least one answer as correct
+                  </p>
+                </div>
                 <Button type="button" size="sm" onClick={addAnswer}>
                   <Plus className="w-4 h-4 mr-2" />
                   Add Answer

@@ -25,11 +25,15 @@ export default function QuizComponent({ moduleId, onQuizPassed }: QuizComponentP
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [attemptId, setAttemptId] = useState<Id<"quiz_attempts"> | null>(null);
   const [showReview, setShowReview] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
 
   const { isSignedIn, isLoaded } = useAuth();
 
   // Only make queries when auth is fully loaded
-  const quiz = useQuery(api.quizzes.getQuizByModule, { moduleId });
+  const quiz = useQuery(
+    api.quizzes.getQuizByModule,
+    isLoaded ? { moduleId } : "skip"
+  );
   const attempts = useQuery(
     api.quizzes.getUserQuizAttempts,
     isLoaded && isSignedIn ? { moduleId } : "skip"
@@ -92,17 +96,39 @@ export default function QuizComponent({ moduleId, onQuizPassed }: QuizComponentP
     const timeLimitMs = quiz.timeLimitMinutes * 60 * 1000;
     const endTime = startTime + timeLimitMs;
 
-    const interval = setInterval(() => {
+    // Calculate remaining time immediately (fixes refresh issue)
+    const updateTimer = () => {
       const remaining = Math.max(0, endTime - Date.now());
       setTimeRemaining(remaining / 1000); // seconds
 
-      if (remaining <= 0) {
+      if (remaining <= 0 && !isCompleting) {
         handleCompleteQuiz();
       }
-    }, 1000);
+    };
+
+    // Set initial time immediately
+    updateTimer();
+
+    // Check if time has already expired (user was away too long)
+    const elapsed = (Date.now() - startTime) / (1000 * 60); // minutes
+    const timeLimit = quiz.timeLimitMinutes;
+
+    if (elapsed > timeLimit) {
+      // Time has already expired
+      toast.error("Time limit exceeded while you were away. Auto-submitting quiz.");
+      handleCompleteQuiz();
+      return; // Don't start the interval
+    } else if (elapsed > timeLimit * 0.9) {
+      // Warn if 90% of time has passed
+      const remainingMinutes = Math.ceil(timeLimit - elapsed);
+      toast.warning(`Warning: Only ${remainingMinutes} minute${remainingMinutes !== 1 ? 's' : ''} remaining!`);
+    }
+
+    // Then update every second
+    const interval = setInterval(updateTimer, 1000);
 
     return () => clearInterval(interval);
-  }, [currentAttempt, quiz, showResults]);
+  }, [currentAttempt, quiz, showResults, isCompleting]);
 
   // Load existing answers from current attempt
   useEffect(() => {
@@ -166,8 +192,10 @@ export default function QuizComponent({ moduleId, onQuizPassed }: QuizComponentP
   }, [handleKeyPress, currentAttempt, showResults]);
 
   const handleStartQuiz = async () => {
+    if (!isSignedIn || !quiz) return;
+
     try {
-      const newAttemptId = await startAttempt({ quizId: quiz!._id });
+      const newAttemptId = await startAttempt({ quizId: quiz._id });
       setAttemptId(newAttemptId);
       setShowResults(false);
       setCurrentQuestionIndex(0);
@@ -175,11 +203,16 @@ export default function QuizComponent({ moduleId, onQuizPassed }: QuizComponentP
       toast.success("Quiz started!");
     } catch (error: any) {
       toast.error(error.message || "Failed to start quiz");
+
+      // If quiz is no longer available, refresh the component
+      if (error.message?.includes("no longer available")) {
+        window.location.reload();
+      }
     }
   };
 
   const handleAnswerSelect = async (questionId: Id<"quiz_questions">, answerId: Id<"quiz_answers">) => {
-    if (!attemptId) return;
+    if (!attemptId || !isSignedIn) return;
 
     setSelectedAnswers(prev => ({ ...prev, [questionId]: answerId }));
 
@@ -196,7 +229,9 @@ export default function QuizComponent({ moduleId, onQuizPassed }: QuizComponentP
   };
 
   const handleCompleteQuiz = async () => {
-    if (!attemptId) return;
+    if (!attemptId || isCompleting || !isSignedIn) return;
+
+    setIsCompleting(true);
 
     try {
       const result = await completeAttempt({ attemptId });
@@ -212,6 +247,8 @@ export default function QuizComponent({ moduleId, onQuizPassed }: QuizComponentP
       setAttemptId(null);
     } catch (error) {
       toast.error("Failed to complete quiz");
+    } finally {
+      setIsCompleting(false);
     }
   };
 
@@ -574,10 +611,11 @@ export default function QuizComponent({ moduleId, onQuizPassed }: QuizComponentP
               {currentQuestionIndex === totalQuestions - 1 ? (
                 <Button
                   onClick={handleCompleteQuiz}
+                  disabled={isCompleting}
                   className="flex items-center gap-2"
                   size="lg"
                 >
-                  Complete Quiz
+                  {isCompleting ? "Completing..." : "Complete Quiz"}
                   <CheckCircle className="w-4 h-4" />
                 </Button>
               ) : (
